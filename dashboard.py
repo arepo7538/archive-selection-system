@@ -11,14 +11,14 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 # ── 页面配置 ──────────────────────────────────────────────────────
 st.set_page_config(
-    page_title="Archive Selection Dashboard",
+    page_title="Archive 选品台 · 行情与潮流资讯",
     page_icon="A",
     layout="wide",
 )
 
 # ── 侧边栏：页面切换 ──────────────────────────────────────────────
 with st.sidebar:
-    st.markdown("### Navigation")
+    st.markdown("### 选品与分析")
     page = st.radio(
         "Page",
         options=["实时选品", "Selection Dashboard", "Price Prediction", "AI Analysis"],
