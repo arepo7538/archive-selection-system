@@ -31,8 +31,22 @@ function evidence(i){
     <p>按采集日往前看三年，同品牌同品类优先匹配款式、季节和成色。最近至多 30 笔的中位数用于预测下一笔同类成交。常见区间取中间 50%，不保证同款。</p>
     <p>${i.error==null?'近一年可回测成交不足 10 条。':`该品类近一年回测绝对百分比误差中位数为 ${i.error}%。`}</p><div class="sales">${history}</div></details>`;
 }
+const jpTerms={'牛仔夹克':'デニムジャケット','牛仔裤':'デニムパンツ','裤装':'パンツ',Bomber:'ボンバー',
+  '针织':'ニット','卫衣':'パーカー','大衣':'コート','短袖':'Tシャツ','西装':'テーラードジャケット','夹克':'ジャケット'};
+function compare(i){
+  const query=term=>encodeURIComponent([i.brand,term].filter(Boolean).join(' ')).replace(/%20/g,'+');
+  const ebay='https://www.ebay.com/sch/i.html?_nkw='+query(feed.terms?.[i.category]);
+  const rakuten='https://search.rakuten.co.jp/search/mall/'+query(jpTerms[i.category])+'/?used=1';
+  return `<details class="compare"><summary>跨平台查同类</summary>
+    <p>${esc(i.brand)} · ${esc(i.category)} · 搜索结果需核对版本、币种与运费，不计入预测。</p>
+    <a href="${ebay}" target="_blank" rel="noopener noreferrer">eBay 在售 ↗</a>
+    <a href="${ebay}&amp;LH_Sold=1&amp;LH_Complete=1" target="_blank" rel="noopener noreferrer">eBay 已售筛选 ↗</a>
+    <a href="${rakuten}" target="_blank" rel="noopener noreferrer">乐天日本中古 ↗</a></details>`;
+}
 function card(i){
   const f=i.pricing,c=choices[i.id]||{},kept=c.vote==='keep',skip=c.vote==='skip';
+  const matches=feed.looks.filter(a=>a.brands.includes(i.brand)&&a.category===i.category);
+  const hasCoverage=[...(feed.press.news||[]),...(feed.marketReports||[])].some(a=>a.brands.includes(i.brand));
   const seasonName=i.brand==='Raf Simons'?feed.collections[i.season]:'';
   const subtitle=[i.brand,i.season,seasonName].filter(Boolean).join(' · ');
   const status=({is_used:'使用过',is_gently_used:'轻微使用',is_new:'全新',is_worn:'明显使用',is_very_worn:'明显使用'})[i.condition]||'成色待核实';
@@ -45,12 +59,17 @@ function card(i){
       ${f.price==null?'':`<p>常见成交 ${usd(f.low)} – ${usd(f.high)}${f.gap!=null?' · 挂价'+(f.gap===0?'持平':(f.gap>0?'高 ':'低 ')+Math.abs(f.gap)+'%'):''}${f.trend!=null?' · 半年环比 '+(f.trend>0?'+':'')+f.trend+'%':''}</p>`}
       <div>${f.advice==='建议议价'?`可从 ${usd(f.price)} 谈起，先核实版本和成色。`:esc(f.reason)}</div>
       ${evidence(i)}
+      ${compare(i)}
     </section>
     ${i.note?`<p class="note">${esc(i.note)}</p>`:''}
+    <div class="related">
+    ${matches.length?`<button data-looks="${esc(i.brand)}" data-type="${esc(i.category)}">同类造型 · ${matches.length} →</button>`:''}
+    ${hasCoverage?`<button data-coverage="${esc(i.brand)}">品牌资讯 →</button>`:''}
+    </div>
     <div class="buttons"><button data-vote="${kept?'new':'keep'}">${kept?'取消留意':'♡ 留意'}</button><button data-vote="${skip?'new':'skip'}">${skip?'放回待看':'跳过'}</button></div>
     ${kept?`<label class="target">目标价 USD <input type="number" min="1" step="1" placeholder="未设定" value="${esc(c.target||'')}"></label>`:''}</article>`;
 }
-let mode='',newsType='',keyword='';
+let mode='',newsType='',keyword='',lookCategory='';
 function nav(){
   return `<div class="modes">${[['market','选品'],['looks','名人上身'],['press','潮流资讯']].map(([v,t])=>`<button class="${mode===v?'selected':''}" data-mode="${v}">${t}</button>`).join('')}</div>`;
 }
@@ -68,28 +87,33 @@ function article(r){
 }
 function stories(){
   const looks=mode==='looks', info=feed.press, all=looks?feed.looks:(info.news||[]);
-  const available=[...new Set(all.flatMap(i=>i.brands))];
+  const reports=looks?[]:(feed.marketReports||[]);
+  const available=[...new Set([...all,...reports].flatMap(i=>i.brands))];
   const types=[...new Set(all.map(i=>i.kind))];
   const recent=all.filter(i=>since(i.date,24*7));
-  const list=all.filter(i=>(!brand||i.brands.includes(brand))&&(!newsType||newsType===i.kind)
-    &&[i.title,i.source,...i.brands,i.context].join(' ').toLowerCase().includes(keyword.toLowerCase()));
+  const relevant=i=>(!brand||i.brands.includes(brand))&&(!lookCategory||i.category===lookCategory)
+    &&[i.title,i.source,...i.brands,i.context].join(' ').toLowerCase().includes(keyword.toLowerCase());
+  const featured=newsType?[]:reports.filter(relevant);
+  const list=all.filter(i=>relevant(i)&&(!newsType||newsType===i.kind));
   const times=Object.entries(info.times||{});
   const tags=feed.brands.map(b=>[b,recent.filter(i=>i.brands.includes(b)).length]).filter(r=>r[1]).sort((a,b)=>b[1]-a[1]);
   const dateInfo=times.length?date(times.map(x=>x[1]).sort().at(-1)):'暂无';
   app.innerHTML=`<header><h1>Archive <span>${looks?'名人上身':'潮流资讯'}</span></h1>${nav()}</header>
-    <div class="context">${looks?'按媒体原文整理的造型档案 · 关联挂牌仅供对比，未经同款核验':'近 30 天 · 标题自动分类，提及品牌不代表本人穿过，也不参与价格预测'}</div>
+    <div class="context">${looks?'按媒体原文整理的造型档案 · 关联挂牌仅供对比，未经同款核验':'近 30 天新闻 · 平台报告另列 · 标题自动分类，提及品牌不代表本人穿过，也不参与价格预测'}</div>
     ${looks?'':`<details class="sources"><summary>订阅来源与状态 · 最近读取 ${dateInfo} 北京时间 ${info.failed?.length?' · 部分延迟':''}</summary>
       ${times.map(([name,t])=>`<p>${esc(name)} · ${date(t)}</p>`).join('')}
       ${info.failed?.length?'更新失败 · '+esc(info.failed.join(' / ')):''}</details>`}
     ${!looks&&tags.length?`<div class="mentions"><small>近 7 天样本标题提及</small>${tags.map(([b,n])=>`<button data-topic="${esc(b)}">${esc(b)} <b>${n}</b></button>`).join('')}</div>`:''}
-    <div class="toolbar"><b>${list.length} 条${looks?'造型记录':'资讯'}</b><div class="selectors">
+    <div class="toolbar"><b>${list.length} 条${looks?'造型记录':'资讯'}</b>${lookCategory?`<button data-reset>清除筛选 · ${esc(lookCategory)} ×</button>`:''}<div class="selectors">
       <select id="topic" aria-label="资讯品牌">${option('',brand,'全部品牌')}${available.map(v=>option(v,brand)).join('')}</select>
       <select id="kind" aria-label="资讯类型">${option('',newsType,'全部类型')}${types.map(v=>option(v,newsType)).join('')}</select>
       <form id="query"><input type="search" aria-label="搜索资讯" value="${esc(keyword)}" placeholder="搜索人物、来源或单品"><button>搜索</button></form>
     </div></div>
+    ${featured.length?`<details class="reports" ${brand||keyword?'open':''}><summary>平台报告 · eBay 2026 秋冬 · ${featured.length} 条摘记</summary>
+      <div class="grid stories">${featured.map(article).join('')}</div></details>`:''}
     <div class="grid stories">${list.slice(0,limit).map(article).join('')}</div>
     ${list.length>limit?'<button id="more">查看更多</button>':''}
-    ${list.length?'':'<div class="empty">没有匹配记录。<button data-reset>清空筛选</button></div>'}`;
+    ${list.length||featured.length?'':'<div class="empty">没有匹配记录。<button data-reset>清空筛选</button></div>'}`;
 }
 app.addEventListener('submit',e=>{
   e.preventDefault();
@@ -161,7 +185,11 @@ app.addEventListener('click',e=>{
   const d=btn.dataset;
   if(btn.closest('form'))return;
   if(d.mode||'reset' in d){
-    mode=d.mode||mode;brand=category=season=advice=newsType=keyword='';tab='picks';
+    mode=d.mode||mode;brand=category=season=advice=newsType=keyword=lookCategory='';tab='picks';
+  }
+  if(d.coverage||d.looks){
+    mode=d.looks?'looks':'press';brand=d.coverage||d.looks;
+    lookCategory=d.type||'';newsType=keyword='';
   }
   if(d.match){
     mode='market';brand=d.match;category=d.cat;season=advice='';tab='all';
@@ -189,7 +217,7 @@ app.addEventListener('change',e=>{
     return save();
   }
   if(el.type==='search')return;
-  if(el.id==='topic')brand=el.value;
+  if(el.id==='topic'){brand=el.value;lookCategory='';}
   if(el.id==='kind')newsType=el.value;
   if(el.id==='category')category=el.value;
   if(el.id==='season')season=el.value;
@@ -203,7 +231,7 @@ window.addEventListener('message',e=>{
   const {payload,status}=e.data.args;
   if(!mode)mode=e.data.args.view||'market';
   const next=JSON.parse(payload);
-  if(feed&&feed.press?.checked===next.press?.checked&&JSON.stringify(feed.sources)===JSON.stringify(next.sources)&&status===statusText)return;
+  if(feed&&JSON.stringify(feed.press?.times)===JSON.stringify(next.press?.times)&&JSON.stringify(feed.sources)===JSON.stringify(next.sources)&&status===statusText)return;
   feed=next;statusText=status;
   render();
 });

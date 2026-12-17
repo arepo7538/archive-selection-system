@@ -139,6 +139,7 @@ def board(snapshot):
     cards.sort(key=lambda item: order.get(item['id'],len(order)))
     return dict(cards=cards, sales=sales, sources=sources, failed=snapshot['failed'],
                 press=snapshot.get('press', {}), looks=json.loads((HERE/'style_sources.json').read_text()),
+                marketReports=json.loads((HERE/'market_reports.json').read_text()), terms=market.TERMS,
                 brands=list(ROUTES.values()), collections=raf.COLLECTIONS,
                 sold=[key for key, rec in snapshot['history'].items() if rec['sold']])
 

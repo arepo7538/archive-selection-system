@@ -73,10 +73,14 @@ def read(name):
 
 
 def update(previous, now, reader=read):
-    if previous.get('checked') and now-datetime.fromisoformat(previous['checked'])<timedelta(minutes=55):
+    partial = previous.get('checked') and now-datetime.fromisoformat(previous['checked']) < timedelta(minutes=55)
+    pending = set(previous.get('failed', ())) if partial else set(FEEDS)
+    if not pending:
         return previous
     incoming, failed, times = [], [], dict(previous.get('times',{}))
     for name in FEEDS:
+        if name not in pending:
+            continue
         try:
             records = parse(name,reader(name),now)
             incoming.extend(records)
@@ -93,4 +97,6 @@ def update(previous, now, reader=read):
             continue
         seen.update((title,item['url']))
         news.append(item)
-    return dict(news=news[:200], failed=failed, checked=now.isoformat(), times=times)
+    # A targeted retry should not postpone the next full hourly update.
+    return dict(news=news[:200], failed=failed,
+                checked=previous['checked'] if partial else now.isoformat(), times=times)

@@ -42,6 +42,10 @@ section .row{font-size:13px}
 section .row b{font-size:17px;letter-spacing:-.3px}
 section p,.status p{margin:5px 0;color:var(--muted)}
 section details{margin-top:5px}
+.compare a{display:inline-block;color:var(--blue);margin-right:10px;padding-block:3px}
+.reports{background:#f6f8fc;border-radius:10px;padding:11px 14px;font-size:13px}
+.reports .story{background:white}
+.reports .stories{grid-template-columns:repeat(auto-fit,minmax(min(330px,100%),1fr))}
 .tag{font-size:12px;padding:3px 8px;border-radius:5px;color:#304e9c;background:#e9eefc;font-weight:600}
 .tag.buy{background:#dff3e9;color:#136448}
 .tag.wait{background:#faebd4;color:#7a4e06}
@@ -49,6 +53,8 @@ section details{margin-top:5px}
 .sales a{font-size:12px;flex-wrap:nowrap;border-top:1px solid var(--line);padding:8px 0;overflow-wrap:anywhere}
 .sales b{white-space:nowrap}
 .note{color:#545967;font-size:13px;line-height:1.75;margin-top:11px}
+.related{display:flex;gap:12px;flex-wrap:wrap}
+.related button{margin-top:9px;font-size:12px;padding:2px 0;color:var(--blue);border:0}
 .buttons{margin-top:auto;padding-top:15px;gap:7px}
 .buttons button{flex:1;font-size:13px}
 .target{font-size:13px;margin-top:9px}

@@ -30,7 +30,9 @@ class DeploymentTests(TestCase):
         self.assertEqual(len(result['looks']), 6)
         self.assertFalse(any(r['first'] or r['drop'] for r in result['cards']))
         self.assertTrue(all(not r['sold'] for r in result['cards']))
-        self.assertTrue(all(r['url'].startswith('https://') for r in result['looks']+result['press']['news']))
+        self.assertTrue(all(r['url'].startswith('https://') for r in result['looks']+result['press']['news']+result['marketReports']))
+        self.assertTrue(all(r['category'] in result['terms'] for r in result['cards']))
+        self.assertTrue(all('price' not in r for r in result['marketReports']))
         self.assertTrue(all('seller' not in r for d in seed['feeds'].values() for r in d['results']))
 
     def test_drops_sold_new_and_missing_are_distinct(self):
@@ -76,6 +78,19 @@ class DeploymentTests(TestCase):
         update=press.update(prev,NOW,reader=fail)
         self.assertEqual(update['news'],prev['news'])
         self.assertEqual(update['failed'],['Sample'])
+
+    @patch.dict(press.FEEDS,{'Healthy':'https://example.com','Retry':'https://example.com'},clear=True)
+    def test_partial_news_retry_keeps_hourly_schedule(self):
+        stamp='2026-12-17T11:35:00+00:00'
+        prev=dict(checked=stamp, failed=['Retry'], news=[], times={'Healthy':stamp})
+        with patch.object(press,'parse',return_value=[]), patch.object(press,'read',return_value=b'xml') as read:
+            result=press.update(prev,NOW,reader=read)
+            read.assert_called_once_with('Retry')
+            self.assertEqual(result['failed'],[])
+            self.assertEqual(result['checked'],stamp)
+            self.assertEqual(result['times'],{'Healthy':stamp,'Retry':NOW.isoformat()})
+            self.assertIs(press.update(result,NOW,reader=read),result)
+            read.assert_called_once_with('Retry')
 
     @patch.dict(press.FEEDS,{'Sample':'https://example.com'},clear=True)
     def test_headlines_only_and_duplicate_removal(self):

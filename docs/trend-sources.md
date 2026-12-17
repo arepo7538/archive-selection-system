@@ -6,6 +6,12 @@
 
 「潮流资讯」侧重发现。标题提到品牌只说明存在报道，搜索引擎可能重复收录，联名和副线也可能混入。7 天提及数为看板订阅样本中的去重标题数，受语言、查询词与更新频率影响。近 30 天最多保留 200 条。穿搭线索与品牌销量、明星偏好、未来涨幅分开判断。来源和选择逻辑见 [press.py](../studio/press.py)，人工核对的档案见 [style_sources.json](../studio/style_sources.json)。
 
+## 在 Grailed 之外找货和比价
+
+- **日本中古店** 可以从 [乐天的 Raf Simons 二手针织检索](https://search.rakuten.co.jp/search/mall/raf%2Bsimons/502534/?used=1) 对比 2nd STREET、RAGTAG 等店铺的报价。商品卡用日语品类词搜索，需自行核对年代和状态。[Rakuten Web Service Ruby SDK](https://github.com/rakuten-ws/rws-ruby-sdk) 提供检索样例。自动采集前要按 [乐天商品搜索接口文档](https://webservice.rakuten.co.jp/documentation/ichiba-item-search-20260401) 配置应用 ID 和访问密钥，确认当前版本兼容性。接口不涵盖 C2C 拍卖，缺货也不能算成交。
+- **eBay** 商品卡提供在售和已售筛选外链。议价成交的实际金额可能无法从结果页核实。[eBay 的 Python OAuth 客户端](https://github.com/eBay/ebay-oauth-python-client) 可用于获取访问令牌，[Browse API](https://developer.ebay.com/develop/api/buy/browse_api) 可检索商品。当前没有启用 eBay 自动采价。
+- **趋势报告** [eBay Watchlist 2026 秋冬报告](https://pages.ebay.com/ebay-watchlist-trend-report/) 有两条和选品相关的线索。1997 年 Raf Simons 连帽飞行夹克的高价成交属于罕见个案。Demna 时期 Balenciaga 的全球挂牌量同比增加 204% 描述供给变化。两条均按报告期手工收录在 [market_reports.json](../studio/market_reports.json)，不参与近期标题计数或价格预测。
+
 ## 调研结论
 
 | 项目 | 适合解决的问题 | 选用情况 |
