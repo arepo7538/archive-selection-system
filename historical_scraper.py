@@ -15,21 +15,8 @@ from datetime import datetime, timedelta
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 # ── Algolia 配置（与 grailed_scraper.py 相同）────────────────────
-ALGOLIA_URL = "https://mnrwefss2q-dsn.algolia.net/1/indexes/*/queries"
-ALGOLIA_PARAMS = {
-    "x-algolia-agent": "Algolia for JavaScript (4.14.2); Browser (lite)",
-    "x-algolia-api-key": "c89dbaddf15fe70e1941a109bf7c2a3d",
-    "x-algolia-application-id": "MNRWEFSS2Q",
-}
-HEADERS = {
-    "User-Agent": (
-        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
-        "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-    ),
-    "Accept": "application/json",
-}
+from grailed_source import ALGOLIA_PARAMS, ALGOLIA_URL, HEADERS
 
-# ── 抓取参数 ─────────────────────────────────────────────────────
 HITS_PER_PAGE = 40
 MAX_PAGES = 25          # 最多 1000 条 / 关键词
 LOOKBACK_DAYS = 180     # 过去 6 个月

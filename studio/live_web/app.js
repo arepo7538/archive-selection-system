@@ -1,0 +1,211 @@
+'use strict';
+const app=document.getElementById('app');
+const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const usd=n=>n==null?'暂无预测':'$'+n.toLocaleString('en-US',{maximumFractionDigits:2});
+const date=x=>new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(x));
+const link=id=>'https://www.grailed.com/listings/'+encodeURIComponent(id);
+const option=(v,selected,t=v)=>`<option value="${esc(v)}" ${v===selected?'selected':''}>${esc(t)}</option>`;
+const since=(time,hours)=>time && Date.now()-Date.parse(time)<hours*3600000;
+const key='archive.choices.v1';
+let feed, statusText='',brand='',category='',advice='',season='',tab='picks',limit=12,sort='',choices={},persistent=true;
+try{ choices=JSON.parse(localStorage.getItem(key)||'{}')||{}; }catch{ persistent=false; }
+function save(){
+  try{localStorage.setItem(key,JSON.stringify(choices));}catch{persistent=false;}
+  render();
+}
+function send(type,extra){
+  window.parent.postMessage({isStreamlitMessage:true,type:'streamlit:'+type,...extra},'*');
+}
+function badge(i){
+  if(i.drop && since(i.drop,48))return `<em>降价 ${usd(i.was-i.amount)}</em>`;
+  if(since(i.first,24))return '<em>新发现</em>';
+  return '';
+}
+function evidence(i){
+  const f=i.pricing;
+  const history=f.ids.map(id=>{
+    const r=feed.sales[id];
+    return r?`<a href="${link(id)}" target="_blank" rel="noopener noreferrer"><span>${esc(r[2])} · ${esc(r[3]||'尺码未知')}<br>${esc(r[0])} ↗</span><b>${usd(r[1])}</b></a>`:'';
+  }).join('');
+  return `<details><summary>${esc(f.scope)} · ${f.count} 条已售${f.quality==='仅供参考'?' · 仅供参考':''}</summary>
+    <p>按采集日往前看三年，同品牌同品类优先匹配款式、季节和成色。最近至多 30 笔的中位数用于预测下一笔同类成交。常见区间取中间 50%，不保证同款。</p>
+    <p>${i.error==null?'近一年可回测成交不足 10 条。':`该品类近一年回测绝对百分比误差中位数为 ${i.error}%。`}</p><div class="sales">${history}</div></details>`;
+}
+function card(i){
+  const f=i.pricing,c=choices[i.id]||{},kept=c.vote==='keep',skip=c.vote==='skip';
+  const seasonName=i.brand==='Raf Simons'?feed.collections[i.season]:'';
+  const subtitle=[i.brand,i.season,seasonName].filter(Boolean).join(' · ');
+  const status=({is_used:'使用过',is_gently_used:'轻微使用',is_new:'全新',is_worn:'明显使用',is_very_worn:'明显使用'})[i.condition]||'成色待核实';
+  return `<article data-id="${i.id}">
+    <a class="photo" target="_blank" rel="noopener noreferrer" href="${link(i.id)}"><span>查看原图 ↗</span>${i.image?`<img loading="lazy" src="${esc(i.image)}" alt="${esc(i.title)}" referrerpolicy="no-referrer">`:''}${badge(i)}</a>
+    <div class="brand">${esc(subtitle)}</div>
+    <div class="row"><strong>${usd(i.amount)}</strong><small>${esc(i.size||'尺码未知')} · ${status} · ${date(i.observed)}</small></div>
+    <h2><a title="${esc(i.title)}" href="${link(i.id)}" target="_blank" rel="noopener noreferrer">${esc(i.name)} ↗</a></h2>
+    <section><div class="row"><span>同类成交预测 <b>${usd(f.price)}</b></span><span class="tag ${f.tone}">${esc(f.advice)}</span></div>
+      ${f.price==null?'':`<p>常见成交 ${usd(f.low)} – ${usd(f.high)}${f.gap!=null?' · 挂价'+(f.gap===0?'持平':(f.gap>0?'高 ':'低 ')+Math.abs(f.gap)+'%'):''}${f.trend!=null?' · 半年环比 '+(f.trend>0?'+':'')+f.trend+'%':''}</p>`}
+      <div>${f.advice==='建议议价'?`可从 ${usd(f.price)} 谈起，先核实版本和成色。`:esc(f.reason)}</div>
+      ${evidence(i)}
+    </section>
+    ${i.note?`<p class="note">${esc(i.note)}</p>`:''}
+    <div class="buttons"><button data-vote="${kept?'new':'keep'}">${kept?'取消留意':'♡ 留意'}</button><button data-vote="${skip?'new':'skip'}">${skip?'放回待看':'跳过'}</button></div>
+    ${kept?`<label class="target">目标价 USD <input type="number" min="1" step="1" placeholder="未设定" value="${esc(c.target||'')}"></label>`:''}</article>`;
+}
+let mode='',newsType='',keyword='';
+function nav(){
+  return `<div class="modes">${[['market','选品'],['looks','名人上身'],['press','潮流资讯']].map(([v,t])=>`<button class="${mode===v?'selected':''}" data-mode="${v}">${t}</button>`).join('')}</div>`;
+}
+function article(r){
+  const matches=feed.cards.filter(i=>r.brands.includes(i.brand));
+  const same=matches.filter(i=>i.category===r.category);
+  const all=matches[0]?.brand;
+  const lookup=same.length?same[0].brand:all;
+  const action=lookup?`<button data-match="${esc(lookup)}" data-cat="${same.length?esc(r.category):''}">看 ${esc(lookup)} ${same.length?esc(r.category):'其他款'} · ${same.length||matches.length} →</button>`:'';
+  return `<article class="story"><div class="brand">${esc(r.kind)} ${r.brands.length?' · '+esc(r.brands.join(' / ')):''}</div>
+    <h2><a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${esc(r.title)} ↗</a></h2>
+    <small>${esc(r.source)} · ${esc(r.date)}</small>
+    ${r.context?`<p>${esc(r.context)}</p>`:''}
+    <div class="buttons">${action}<a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">读原文 ↗</a></div></article>`;
+}
+function stories(){
+  const looks=mode==='looks', info=feed.press, all=looks?feed.looks:(info.news||[]);
+  const available=[...new Set(all.flatMap(i=>i.brands))];
+  const types=[...new Set(all.map(i=>i.kind))];
+  const recent=all.filter(i=>since(i.date,24*7));
+  const list=all.filter(i=>(!brand||i.brands.includes(brand))&&(!newsType||newsType===i.kind)
+    &&[i.title,i.source,...i.brands,i.context].join(' ').toLowerCase().includes(keyword.toLowerCase()));
+  const times=Object.entries(info.times||{});
+  const tags=feed.brands.map(b=>[b,recent.filter(i=>i.brands.includes(b)).length]).filter(r=>r[1]).sort((a,b)=>b[1]-a[1]);
+  const dateInfo=times.length?date(times.map(x=>x[1]).sort().at(-1)):'暂无';
+  app.innerHTML=`<header><h1>Archive <span>${looks?'名人上身':'潮流资讯'}</span></h1>${nav()}</header>
+    <div class="context">${looks?'按媒体原文整理的造型档案 · 关联挂牌仅供对比，未经同款核验':'近 30 天 · 标题自动分类，提及品牌不代表本人穿过，也不参与价格预测'}</div>
+    ${looks?'':`<details class="sources"><summary>订阅来源与状态 · 最近读取 ${dateInfo} 北京时间 ${info.failed?.length?' · 部分延迟':''}</summary>
+      ${times.map(([name,t])=>`<p>${esc(name)} · ${date(t)}</p>`).join('')}
+      ${info.failed?.length?'更新失败 · '+esc(info.failed.join(' / ')):''}</details>`}
+    ${!looks&&tags.length?`<div class="mentions"><small>近 7 天样本标题提及</small>${tags.map(([b,n])=>`<button data-topic="${esc(b)}">${esc(b)} <b>${n}</b></button>`).join('')}</div>`:''}
+    <div class="toolbar"><b>${list.length} 条${looks?'造型记录':'资讯'}</b><div class="selectors">
+      <select id="topic" aria-label="资讯品牌">${option('',brand,'全部品牌')}${available.map(v=>option(v,brand)).join('')}</select>
+      <select id="kind" aria-label="资讯类型">${option('',newsType,'全部类型')}${types.map(v=>option(v,newsType)).join('')}</select>
+      <form id="query"><input type="search" aria-label="搜索资讯" value="${esc(keyword)}" placeholder="搜索人物、来源或单品"><button>搜索</button></form>
+    </div></div>
+    <div class="grid stories">${list.slice(0,limit).map(article).join('')}</div>
+    ${list.length>limit?'<button id="more">查看更多</button>':''}
+    ${list.length?'':'<div class="empty">没有匹配记录。<button data-reset>清空筛选</button></div>'}`;
+}
+app.addEventListener('submit',e=>{
+  e.preventDefault();
+  keyword=e.target.querySelector('input').value.trim();
+  limit=12;render();
+});
+
+function render(){
+  if(mode!=='market')return stories();
+
+  const active=new Map(feed.cards.map(i=>[i.id,i]));
+  const sold=new Set(feed.sold);
+  const watched=Object.entries(choices).filter(([,v])=>v.vote==='keep');
+  const alerts=[];
+  for(const [id,c] of watched){
+    const i=active.get(id);
+    if(!i||i.amount<c.price||i.amount<=c.target||since(i.drop,48)){
+      const event=!i?(sold.has(id)?'已售':'暂未搜到，状态待确认'):i.amount<=c.target?'已到目标价':`原价 ${usd(i.was??c.price)}`;
+      alerts.push(`<div><a href="${link(id)}" target="_blank" rel="noopener noreferrer">${esc(c.title)} ↗</a> · ${event} ${i?usd(i.amount):`<button data-forget="${esc(id)}">取消留意</button>`}</div>`);
+    }
+  }
+  const selected=feed.cards.filter(i=>(!brand||i.brand===brand));
+  const categories=[...new Set(selected.map(i=>i.category))];
+  const seasons=[...new Set(selected.map(i=>i.season).filter(Boolean))].sort((a,b)=>((+a.slice(-2)+10)%100)-((+b.slice(-2)+10)%100));
+  if(!categories.includes(category))category='';
+  if(!seasons.includes(season))season='';
+  const scores={};
+  for(const c of Object.values(choices))scores[c.group]=(scores[c.group]||0)+(c.vote==='keep'?1:-1);
+  const filtered=selected.filter(i=>(!category||category===i.category)&&(!season||season===i.season)&&(!advice||advice===i.pricing.tone));
+  const live=filtered.filter(i=>choices[i.id]?.vote!=='skip');
+  const tabs={
+    picks:['看图精选',live.filter(i=>i.note)],
+    all:['全部挂牌',live],
+    recent:['24h 新发现',live.filter(i=>since(i.first,24))],
+    drops:['48h 降价',live.filter(i=>since(i.drop,48))],
+    buy:['可考虑购买',live.filter(i=>i.pricing.tone==='buy')],
+    keep:['已留意',live.filter(i=>choices[i.id]?.vote==='keep')],
+    skip:['已跳过',filtered.filter(i=>choices[i.id]?.vote==='skip')]
+  };
+  if(tab==='picks'&&!tabs.picks[1].length&&live.length)tab='all';
+  const group=tabs[tab][1];
+  const score=i=>scores[i.brand+' '+i.category]||0;
+  if(sort==='asc'||sort==='desc')group.sort((a,b)=>(a.amount-b.amount)*(sort==='asc'?1:-1));
+  else if(tab==='recent'||tab==='drops')group.sort((a,b)=>Date.parse(b[tab==='recent'?'first':'drop'])-Date.parse(a[tab==='recent'?'first':'drop']));
+  else group.sort((a,b)=>score(b)-score(a));
+  const stamps=Object.values(feed.sources).sort();
+  const stale=statusText||Date.now()-Date.parse(stamps.at(-1))>95*60000;
+  app.innerHTML=`<header><div><h1>Archive <span>选品台</span></h1></div>${nav()}
+    <details class="status ${stale?'old':''}"><summary>${esc(statusText|| (stale?'历史快照':'最近采集'))} · ${date(stamps.at(-1))} 北京时间</summary>
+    ${Object.entries(feed.sources).map(([k,t])=>`<p>${esc(k)} · ${date(t)} ${feed.failed.includes(k)?'更新失败':''}</p>`).join('')}
+    <p>每 30 分钟计划采集一次，平台可能延迟。新发现按首次观察时间计算，挂价以采集时为准。</p></details></header>
+    ${alerts.length?`<details class="alerts" open><summary>关注动态 · ${alerts.length}</summary>${alerts.join('')}</details>`:''}
+    <nav>${['',...feed.brands].map(v=>`<button data-brand="${esc(v)}" class="${brand===v?'selected':''}">${esc(v||'全部品牌')} <small>${feed.cards.filter(i=>!v||i.brand===v).length}</small></button>`).join('')}</nav>
+    <div class="toolbar"><div class="tabs">${Object.entries(tabs).map(([v,[t,items]])=>`<button data-tab="${v}" class="${tab===v?'selected':''}">${t} <small>${items.length}</small></button>`).join('')}</div>
+    <div class="selectors">
+    <select aria-label="品类" id="category">${option('',category,'全部品类')}${categories.map(v=>option(v,category)).join('')}</select>
+    <select aria-label="季节" id="season">${option('',season,'全部季节')}${seasons.map(v=>option(v,season)).join('')}</select>
+    <select aria-label="建议" id="advice">${[['','全部建议'],['buy','可考虑购买'],['wait','议价或等降价'],['neutral','需要再看']].map(([v,t])=>option(v,advice,t)).join('')}</select>
+    <select aria-label="排序" id="sort">${[['','推荐顺序'],['asc','挂价从低到高'],['desc','挂价从高到低']].map(([v,t])=>option(v,sort,t)).join('')}</select>
+    </div></div>
+    <div class="context">Grailed · 美元挂价与已售样本 · 季节和成色按卖家标注，真伪未核实<span>${persistent?'留意与跳过仅保存在当前浏览器，影响同类排序。':'浏览器限制存储，偏好仅限本次访问。'}</span></div>
+    <div class="grid">${group.slice(0,limit).map(card).join('')}</div>
+    ${group.length>limit?`<button id="more">再看 ${Math.min(12,group.length-limit)} 件</button>`:''}
+    ${group.length?'':'<div class="empty">暂时没有符合条件的记录。<button id="clear">查看全部挂牌</button></div>'}`;
+}
+app.addEventListener('click',e=>{
+  const btn=e.target.closest('button');
+  if(!btn) return;
+  const d=btn.dataset;
+  if(btn.closest('form'))return;
+  if(d.mode||'reset' in d){
+    mode=d.mode||mode;brand=category=season=advice=newsType=keyword='';tab='picks';
+  }
+  if(d.match){
+    mode='market';brand=d.match;category=d.cat;season=advice='';tab='all';
+  }
+  if(d.topic){brand=d.topic;newsType=keyword='';}
+  if(d.vote){
+    const id=btn.closest('article').dataset.id;
+    const i=feed.cards.find(row=>row.id===id);
+    if(d.vote==='new')delete choices[id];
+    else choices[id]={vote:d.vote,price:i.amount,title:i.name,group:i.brand+' '+i.category};
+    return save();
+  }
+  if(d.forget){delete choices[d.forget];return save();}
+  if('brand' in d){brand=d.brand;category=season=advice='';tab='picks';}
+  if(d.tab){tab=d.tab;advice='';}
+  if(btn.id==='clear'){category=season=advice='';tab='all';}
+  limit=btn.id==='more'?limit+12:12;
+  render();
+});
+app.addEventListener('change',e=>{
+  const el=e.target;
+  if(el.matches('input')){
+    const c=choices[el.closest('article').dataset.id];
+    c.target=el.valueAsNumber>0&&el.validity.valid?el.valueAsNumber:null;
+    return save();
+  }
+  if(el.type==='search')return;
+  if(el.id==='topic')brand=el.value;
+  if(el.id==='kind')newsType=el.value;
+  if(el.id==='category')category=el.value;
+  if(el.id==='season')season=el.value;
+  if(el.id==='sort')sort=el.value;
+  if(el.id==='advice'){advice=el.value;if(tab==='buy')tab='all';}
+  limit=12;render();
+});
+app.addEventListener('error',e=>{if(e.target.tagName==='IMG')e.target.hidden=true;},true);
+window.addEventListener('message',e=>{
+  if(e.source!==window.parent||e.data?.type!=='streamlit:render')return;
+  const {payload,status}=e.data.args;
+  if(!mode)mode=e.data.args.view||'market';
+  const next=JSON.parse(payload);
+  if(feed&&feed.press?.checked===next.press?.checked&&JSON.stringify(feed.sources)===JSON.stringify(next.sources)&&status===statusText)return;
+  feed=next;statusText=status;
+  render();
+});
+new ResizeObserver(()=>send('setFrameHeight',{height:Math.ceil(app.getBoundingClientRect().height)+4})).observe(app);
+send('componentReady',{apiVersion:1});

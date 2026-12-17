@@ -5,11 +5,7 @@ Archive Selection Dashboard
 
 import os
 from datetime import datetime
-import pandas as pd
-import numpy as np
 import streamlit as st
-import plotly.express as px
-import plotly.graph_objects as go
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -19,6 +15,38 @@ st.set_page_config(
     page_icon="A",
     layout="wide",
 )
+
+# ── 侧边栏：页面切换 ──────────────────────────────────────────────
+with st.sidebar:
+    st.markdown("### Navigation")
+    page = st.radio(
+        "Page",
+        options=["实时选品", "Selection Dashboard", "Price Prediction", "AI Analysis"],
+        label_visibility="collapsed",
+    )
+    st.markdown("---")
+
+if page == "实时选品":
+    from studio.cloud import render
+    st.markdown("""
+    <style>
+    .stApp { background: #fff; }
+    [data-testid="stMainBlockContainer"] { max-width: 1540px; padding: 3.5rem 3.5% 3rem; }
+    [data-testid="stSidebar"] { background: #f5f6f8; }
+    </style>
+    """, unsafe_allow_html=True)
+    render()
+    st.stop()
+
+if page == "Selection Dashboard" and not os.path.exists(os.path.join(BASE_DIR, "scorecard.csv")):
+    st.info("当前为示例评分数据。六个品牌的在售与已售行情请查看「实时选品」。")
+if page == "Price Prediction" and not os.path.exists(os.path.join(BASE_DIR, "historical_sold.csv")):
+    st.info("此页使用示例数据演示旧版模型。基于实际已售记录的预测请查看「实时选品」。")
+
+import pandas as pd
+import numpy as np
+import plotly.express as px
+import plotly.graph_objects as go
 
 # ── 字体强制覆盖（最先加载）──────────────────────────────────────────
 st.markdown("""
@@ -497,16 +525,6 @@ try:
 except FileNotFoundError:
     st.error("Cannot find scorecard.csv or sample_data.csv. Please run `python run_weekly.py` first.")
     st.stop()
-
-# ── 侧边栏：页面切换 ──────────────────────────────────────────────
-with st.sidebar:
-    st.markdown("### Navigation")
-    page = st.radio(
-        "Page",
-        options=["Selection Dashboard", "Price Prediction", "AI Analysis"],
-        label_visibility="collapsed",
-    )
-    st.markdown("---")
 
 # ══════════════════════════════════════════════════════════════════
 # PAGE 1 — Selection Dashboard

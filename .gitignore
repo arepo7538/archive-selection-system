@@ -17,3 +17,16 @@ __pycache__/
 
 # Claude Code 工作目录
 .claude/
+
+# Local personal selection cache and generated run packets
+data/
+selection-packet.json
+selection-report.html
+
+# Local UI previews can contain personal photos and preferences
+output/playwright/
+.playwright-cli/
+
+# Streamlit secrets and generated public feed
+.streamlit/secrets.toml
+/board.json

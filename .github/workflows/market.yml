@@ -1,0 +1,53 @@
+name: Refresh public market
+on:
+  schedule:
+    - cron: "13,43 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/market.yml"
+      - "studio/**"
+      - "grailed_source.py"
+      - "personal_agent/raf.py"
+      - "personal_agent/designers.py"
+      - "tests/test_public_feed.py"
+permissions:
+  contents: write
+concurrency:
+  group: public-market-snapshot
+  cancel-in-progress: false
+jobs:
+  refresh:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install feedparser==6.0.12
+      - name: Check public feed invariants
+        run: python3 -m unittest discover -s tests -p test_public_feed.py
+      - name: Refresh public prices and preserve the last successful feeds
+        shell: bash
+        run: |
+          set -euo pipefail
+          parents=()
+          if git ls-remote --exit-code --heads origin refs/heads/market-data; then
+            git fetch --no-tags --depth=1 origin refs/heads/market-data
+            parents=(-p "$(git rev-parse FETCH_HEAD)")
+            git show FETCH_HEAD:board.json > board.json
+          else
+            code=$?
+            if [ "$code" != 2 ]; then exit "$code"; fi
+          fi
+          python3 -m studio.public_feed board.json
+          # Only the single allowlisted file enters the independent data branch.
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          blob=$(git hash-object -w board.json)
+          tree=$(printf '100644 blob %s\tboard.json\n' "$blob" | git mktree)
+          revision=$(git commit-tree "$tree" "${parents[@]}" -m "Refresh public market $(date -u +%FT%TZ)")
+          git push origin "$revision:refs/heads/market-data"
