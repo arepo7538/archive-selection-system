@@ -43,6 +43,8 @@ section .row b{font-size:17px;letter-spacing:-.3px}
 section p,.status p{margin:5px 0;color:var(--muted)}
 section details{margin-top:5px}
 .compare a{display:inline-block;color:var(--blue);margin-right:10px;padding-block:3px}
+.phrases{display:flex;flex-wrap:wrap;gap:5px}
+.phrases code{font:inherit;border:1px solid var(--line);border-radius:5px;background:white;padding:3px 6px;user-select:all;-webkit-user-select:all}
 .reports{background:#f6f8fc;border-radius:10px;padding:11px 14px;font-size:13px}
 .reports .story{background:white}
 .reports .stories{grid-template-columns:repeat(auto-fit,minmax(min(330px,100%),1fr))}

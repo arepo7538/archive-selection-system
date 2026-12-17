@@ -7,7 +7,7 @@ const link=id=>'https://www.grailed.com/listings/'+encodeURIComponent(id);
 const option=(v,selected,t=v)=>`<option value="${esc(v)}" ${v===selected?'selected':''}>${esc(t)}</option>`;
 const since=(time,hours)=>time && Date.now()-Date.parse(time)<hours*3600000;
 const key='archive.choices.v1';
-let feed, statusText='',brand='',category='',advice='',season='',tab='picks',limit=12,sort='',choices={},persistent=true;
+let feed, lastPayload, statusText='',brand='',category='',advice='',season='',tab='picks',limit=12,sort='',choices={},persistent=true;
 try{ choices=JSON.parse(localStorage.getItem(key)||'{}')||{}; }catch{ persistent=false; }
 function save(){
   try{localStorage.setItem(key,JSON.stringify(choices));}catch{persistent=false;}
@@ -34,14 +34,18 @@ function evidence(i){
 const jpTerms={'牛仔夹克':'デニムジャケット','牛仔裤':'デニムパンツ','裤装':'パンツ',Bomber:'ボンバー',
   '针织':'ニット','卫衣':'パーカー','大衣':'コート','短袖':'Tシャツ','西装':'テーラードジャケット','夹克':'ジャケット'};
 function compare(i){
-  const query=term=>encodeURIComponent([i.brand,term].filter(Boolean).join(' ')).replace(/%20/g,'+');
-  const ebay='https://www.ebay.com/sch/i.html?_nkw='+query(feed.terms?.[i.category]);
-  const rakuten='https://search.rakuten.co.jp/search/mall/'+query(jpTerms[i.category])+'/?used=1';
+  const phrase=term=>[i.brand,term].filter(Boolean).join(' ');
+  const en=phrase(feed.terms?.[i.category]),jp=phrase(jpTerms[i.category]);
+  const query=text=>encodeURIComponent(text).replace(/%20/g,'+');
+  const ebay='https://www.ebay.com/sch/i.html?_nkw='+query(en);
+  const rakuten='https://search.rakuten.co.jp/search/mall/'+query(jp)+'/?used=1';
   return `<details class="compare"><summary>跨平台查同类</summary>
     <p>${esc(i.brand)} · ${esc(i.category)} · 搜索结果需核对版本、币种与运费，不计入预测。</p>
     <a href="${ebay}" target="_blank" rel="noopener noreferrer">eBay 在售 ↗</a>
     <a href="${ebay}&amp;LH_Sold=1&amp;LH_Complete=1" target="_blank" rel="noopener noreferrer">eBay 已售筛选 ↗</a>
-    <a href="${rakuten}" target="_blank" rel="noopener noreferrer">乐天日本中古 ↗</a></details>`;
+    <a href="${rakuten}" target="_blank" rel="noopener noreferrer">乐天日本中古 ↗</a>
+    <p>外站受限时可复制关键词到对应平台搜索</p>
+    <div class="phrases"><code lang="en">${esc(en)}</code><code lang="ja">${esc(jp)}</code></div></details>`;
 }
 function card(i){
   const f=i.pricing,c=choices[i.id]||{},kept=c.vote==='keep',skip=c.vote==='skip';
@@ -230,9 +234,8 @@ window.addEventListener('message',e=>{
   if(e.source!==window.parent||e.data?.type!=='streamlit:render')return;
   const {payload,status}=e.data.args;
   if(!mode)mode=e.data.args.view||'market';
-  const next=JSON.parse(payload);
-  if(feed&&JSON.stringify(feed.press?.times)===JSON.stringify(next.press?.times)&&JSON.stringify(feed.sources)===JSON.stringify(next.sources)&&status===statusText)return;
-  feed=next;statusText=status;
+  if(lastPayload===payload&&status===statusText)return;
+  feed=JSON.parse(payload);lastPayload=payload;statusText=status;
   render();
 });
 new ResizeObserver(()=>send('setFrameHeight',{height:Math.ceil(app.getBoundingClientRect().height)+4})).observe(app);

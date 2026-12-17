@@ -10,11 +10,20 @@ import streamlit.components.v1 as components
 from studio import public_feed
 
 URL = 'https://raw.githubusercontent.com/arepo7538/archive-selection-system/market-data/board.json'
-component = components.declare_component('archive_market', path=str(Path(__file__).with_name('live_web')))
+HERE = Path(__file__).resolve().parent
+component = components.declare_component('archive_market', path=str(HERE/'live_web'))
+
+
+def revision():
+    # Streamlit hashes the cached function itself, but not files read by its helpers.
+    # Invalidate cached boards on a release even if marketplace timestamps didn't change.
+    files = ('public_feed.py', 'market.py', 'pricing.py', 'editorial.json',
+             'style_sources.json', 'market_reports.json', 'live_web/app.js')
+    return tuple((HERE/name).stat().st_mtime_ns for name in files)
 
 
 @st.cache_data(ttl=300, show_spinner=False, max_entries=1)
-def latest():
+def latest(release):
     try:
         with urlopen(URL, timeout=8) as response:
             snapshot = public_feed.decode(response.read(12_000_000))
@@ -24,16 +33,19 @@ def latest():
 
 
 @st.cache_data(ttl=1800, show_spinner=False)
-def backup():
+def backup(release):
     return public_feed.board(public_feed.initial())
 
 
 @st.fragment(run_every='5m')
 def render():
-    data = latest()
+    release = revision()
+    data = latest(release)
     if data:
-        st.session_state['last_public_board'] = data
-    shown = data or st.session_state.get('last_public_board') or backup()
+        st.session_state['last_public_board'] = (release, data)
+    cached = st.session_state.get('last_public_board')
+    prior = cached[1] if isinstance(cached, tuple) and cached[0] == release else None
+    shown = data or prior or backup(release)
     newest = max(shown['sources'].values())
     old = datetime.now(timezone.utc) - datetime.fromisoformat(newest) > timedelta(minutes=95)
     if not data:
