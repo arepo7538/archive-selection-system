@@ -3,11 +3,12 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.request import urlopen
 import json
+import os
 
 import streamlit as st
 import streamlit.components.v1 as components
 
-from studio import public_feed
+from studio import public_feed, shops
 
 URL = 'https://raw.githubusercontent.com/arepo7538/archive-selection-system/market-data/board.json'
 HERE = Path(__file__).resolve().parent
@@ -18,7 +19,8 @@ def revision():
     # Streamlit hashes the cached function itself, but not files read by its helpers.
     # Invalidate cached boards on a release even if marketplace timestamps didn't change.
     files = ('public_feed.py', 'market.py', 'pricing.py', 'editorial.json',
-             'style_sources.json', 'market_reports.json', 'live_web/app.js')
+             'style_sources.json', 'market_reports.json', 'live_web/app.js',
+             'attributes.py', 'vision.py', 'initial/vision.json', 'live_web/visual.js')
     return tuple((HERE/name).stat().st_mtime_ns for name in files)
 
 
@@ -35,6 +37,17 @@ def latest(release):
 @st.cache_data(ttl=1800, show_spinner=False)
 def backup(release):
     return public_feed.board(public_feed.initial())
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def token():
+    return shops.ebay_token(os.environ)
+
+
+@st.cache_data(ttl=900, max_entries=80, show_spinner=False)
+def quotes(brand, category, providers):
+    rows = shops.search(brand,category,os.environ,token)
+    return dict(brand=brand,category=category,rows=rows,time=datetime.now(timezone.utc).isoformat())
 
 
 @st.fragment(run_every='5m')
@@ -56,6 +69,15 @@ def render():
         status = '部分来源更新失败，已保留上次快照'
     else:
         status = ''
-    component(payload=json.dumps(shown, ensure_ascii=False, separators=(',', ':')), status=status,
-              view=st.query_params.get('view','market'), key='public_market_v1', default=None)
-    st.caption('公开行情按计划每 30 分钟采集，页面每 5 分钟检查更新。价格单位为美元，未含运费和税费。')
+    providers = shops.configured(os.environ)
+    payload = dict(shown,providers=providers,quotes=st.session_state.get('shop_quotes') if providers else None)
+    request = component(payload=json.dumps(payload, ensure_ascii=False, separators=(',', ':')), status=status,
+                        view=st.query_params.get('view','market'), key='public_market_v1', default=None)
+    if providers and isinstance(request,dict) and request.get('nonce') != st.session_state.get('shop_nonce'):
+        # Only public listing IDs can trigger a server query. Never accept a free-form URL.
+        item = next((c for c in shown['cards'] if c['id']==request.get('listing')),None)
+        if item:
+            st.session_state['shop_nonce'] = request.get('nonce')
+            st.session_state['shop_quotes'] = quotes(item['brand'],item['category'],providers)
+            st.rerun()
+    st.caption('行情计划每 30 分钟采集，调度可能延迟。页面每 5 分钟检查更新。Grailed 以美元计，外站按所示币种，运费和税费另计。')

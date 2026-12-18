@@ -33,19 +33,76 @@ function evidence(i){
 }
 const jpTerms={'牛仔夹克':'デニムジャケット','牛仔裤':'デニムパンツ','裤装':'パンツ',Bomber:'ボンバー',
   '针织':'ニット','卫衣':'パーカー','大衣':'コート','短袖':'Tシャツ','西装':'テーラードジャケット','夹克':'ジャケット'};
+let comparing='';
+function offers(i){
+  if(!feed.providers?.length)return '<p>尚未配置平台接口，可用下方外链手动查价。</p>';
+  const data=feed.quotes;
+  const ask=`<button class="request" data-offers="${i.id}">查询 ${esc(feed.providers.join(' / '))} 在售报价</button>`;
+  if(data?.brand!==i.brand||data.category!==i.category)return ask;
+  const groups=Object.entries(data.rows).map(([name,rows])=>`<p>${esc(name)} · ${rows===null?'请求失败':rows.length?'在售 · '+date(data.time):'暂无结果'}</p>
+    ${(rows||[]).map(row=>`<a href="${esc(row.url)}" target="_blank" rel="noopener noreferrer">${esc(row.currency)} ${esc(row.price)} · ${esc(row.title)} ↗</a>`).join('')}`).join('');
+  return `<div class="quotes">${groups}</div>${ask}`;
+}
 function compare(i){
   const phrase=term=>[i.brand,term].filter(Boolean).join(' ');
   const en=phrase(feed.terms?.[i.category]),jp=phrase(jpTerms[i.category]);
   const query=text=>encodeURIComponent(text).replace(/%20/g,'+');
   const ebay='https://www.ebay.com/sch/i.html?_nkw='+query(en);
   const rakuten='https://search.rakuten.co.jp/search/mall/'+query(jp)+'/?used=1';
-  return `<details class="compare"><summary>跨平台查同类</summary>
+  return `<details class="compare" ${comparing===i.id?"open":""}><summary>跨平台查同类</summary>
     <p>${esc(i.brand)} · ${esc(i.category)} · 搜索结果需核对版本、币种与运费，不计入预测。</p>
+    ${offers(i)}
     <a href="${ebay}" target="_blank" rel="noopener noreferrer">eBay 在售 ↗</a>
     <a href="${ebay}&amp;LH_Sold=1&amp;LH_Complete=1" target="_blank" rel="noopener noreferrer">eBay 已售筛选 ↗</a>
     <a href="${rakuten}" target="_blank" rel="noopener noreferrer">乐天日本中古 ↗</a>
     <p>外站受限时可复制关键词到对应平台搜索</p>
     <div class="phrases"><code lang="en">${esc(en)}</code><code lang="ja">${esc(jp)}</code></div></details>`;
+}
+let attribute='',reference=null,pendingPhoto=0,photoStatus='',photoBusy=false;
+function resetPhoto(){
+  reference=null;photoStatus='';photoBusy=false;pendingPhoto++;
+}
+function startVisual(item){
+  resetPhoto();
+  mode='visual';brand=category=season=advice=attribute=sort='';limit=12;
+  if(item)reference={id:item.id,cover:item.vector,image:item.image,name:item.name,v:Vision.vector(item.vector)};
+}
+function searchPanel(){
+  const ready=feed.cards.filter(i=>i.vector);
+  const examples=ready.filter(i=>i.note).slice(0,3);
+  const instructions=reference?'可按品牌、品类或服装细节筛选，核对相似款的价格和成色。':'点击任一示例，或选择穿搭截图。建议先裁出想找的单品。';
+  return `<div class="visual">
+    ${reference?`<img class="ref" alt="当前参考" src="${esc(reference.image)}">`:
+      `<div class="examples">${examples.map(i=>`<button data-similar="${i.id}" title="${esc(i.name)}"><img alt="${esc(i.name)}" src="${esc(i.image)}"></button>`).join('')}</div>`}
+    <div class="prompt"><small>FashionCLIP · 已索引 ${ready.length} / ${feed.cards.length} 件</small>
+      <h2>${esc(reference?.name||'从一张图开始选品')}</h2>
+      <p>${instructions}</p><p>参考图仅在此浏览器处理，首次选图需加载约 89 MB 模型。</p>
+      <div role="status" id="photoStatus">${esc(photoStatus)}</div></div>
+    <div class="choose">
+      <input id="photoFile" type="file" hidden accept="image/png,image/jpeg,image/webp">
+      <button id="selectPhoto" ${photoBusy?'disabled':''}>${photoBusy?'处理中…':reference?'换一张图':'选择参考图'}</button>
+      ${reference||photoBusy?'<button id="removePhoto">清除参考</button>':''}</div></div>`;
+}
+async function findPhoto(file){
+  if(!file)return;
+  const id=++pendingPhoto;
+  photoBusy=true;photoStatus='读取参考图…';render();
+  try{
+    const result=await Vision.describe(file,feed.model,msg=>{
+      if(id!==pendingPhoto)return;
+      photoStatus=msg;
+      const status=document.getElementById('photoStatus');
+      if(status)status.textContent=msg;
+    });
+    if(id!==pendingPhoto)return;
+    reference=result;
+    brand=category=season=advice=attribute=sort='';limit=12;
+    photoStatus='';
+  }catch(error){
+    if(id===pendingPhoto)photoStatus=/[\u4e00-\u9fff]/.test(error.message)?error.message:'模型加载失败。可重试，或点击商品卡找相似款。';
+  }finally{
+    if(id===pendingPhoto){photoBusy=false;render();}
+  }
 }
 function card(i){
   const f=i.pricing,c=choices[i.id]||{},kept=c.vote==='keep',skip=c.vote==='skip';
@@ -59,6 +116,8 @@ function card(i){
     <div class="brand">${esc(subtitle)}</div>
     <div class="row"><strong>${usd(i.amount)}</strong><small>${esc(i.size||'尺码未知')} · ${status} · ${date(i.observed)}</small></div>
     <h2><a title="${esc(i.title)}" href="${link(i.id)}" target="_blank" rel="noopener noreferrer">${esc(i.name)} ↗</a></h2>
+    <div class="features">${i.similarity!=null?`<b title="余弦相似度，与同款概率无关">视觉相似度 ${i.similarity.toFixed(2)}</b>`:''}
+    ${(i.attrs||[]).slice(0,4).map(id=>`<span title="卖家标题匹配 · Fashionpedia #${id}">${esc(feed.attrs[id])}</span>`).join('')}</div>
     <section><div class="row"><span>同类成交预测 <b>${usd(f.price)}</b></span><span class="tag ${f.tone}">${esc(f.advice)}</span></div>
       ${f.price==null?'':`<p>常见成交 ${usd(f.low)} – ${usd(f.high)}${f.gap!=null?' · 挂价'+(f.gap===0?'持平':(f.gap>0?'高 ':'低 ')+Math.abs(f.gap)+'%'):''}${f.trend!=null?' · 半年环比 '+(f.trend>0?'+':'')+f.trend+'%':''}</p>`}
       <div>${f.advice==='建议议价'?`可从 ${usd(f.price)} 谈起，先核实版本和成色。`:esc(f.reason)}</div>
@@ -67,6 +126,7 @@ function card(i){
     </section>
     ${i.note?`<p class="note">${esc(i.note)}</p>`:''}
     <div class="related">
+    ${i.vector?`<button class="similar" data-similar="${i.id}">找相似款 ↗</button>`:''}
     ${matches.length?`<button data-looks="${esc(i.brand)}" data-type="${esc(i.category)}">同类造型 · ${matches.length} →</button>`:''}
     ${hasCoverage?`<button data-coverage="${esc(i.brand)}">品牌资讯 →</button>`:''}
     </div>
@@ -75,7 +135,7 @@ function card(i){
 }
 let mode='',newsType='',keyword='',lookCategory='';
 function nav(){
-  return `<div class="modes">${[['market','选品'],['looks','名人上身'],['press','潮流资讯']].map(([v,t])=>`<button class="${mode===v?'selected':''}" data-mode="${v}">${t}</button>`).join('')}</div>`;
+  return `<div class="modes">${[['market','选品'],['visual','以图找款'],['looks','名人上身'],['press','潮流资讯']].map(([v,t])=>`<button class="${mode===v?'selected':''}" data-mode="${v}">${t}</button>`).join('')}</div>`;
 }
 function article(r){
   const matches=feed.cards.filter(i=>r.brands.includes(i.brand));
@@ -85,7 +145,7 @@ function article(r){
   const action=lookup?`<button data-match="${esc(lookup)}" data-cat="${same.length?esc(r.category):''}">看 ${esc(lookup)} ${same.length?esc(r.category):'其他款'} · ${same.length||matches.length} →</button>`:'';
   return `<article class="story"><div class="brand">${esc(r.kind)} ${r.brands.length?' · '+esc(r.brands.join(' / ')):''}</div>
     <h2><a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${esc(r.title)} ↗</a></h2>
-    <small>${esc(r.source)} · ${esc(r.date)}</small>
+    <small>${esc(r.source)} · ${esc(r.date)}${r.channel?.startsWith('GNews')?' · GNews':r.channel?.startsWith('RSSHub')?' · RSSHub':''}</small>
     ${r.context?`<p>${esc(r.context)}</p>`:''}
     <div class="buttons">${action}<a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">读原文 ↗</a></div></article>`;
 }
@@ -105,7 +165,7 @@ function stories(){
   app.innerHTML=`<header><h1>Archive <span>${looks?'名人上身':'潮流资讯'}</span></h1>${nav()}</header>
     <div class="context">${looks?'按媒体原文整理的造型档案 · 关联挂牌仅供对比，未经同款核验':'近 30 天新闻 · 平台报告另列 · 标题自动分类，提及品牌不代表本人穿过，也不参与价格预测'}</div>
     ${looks?'':`<details class="sources"><summary>订阅来源与状态 · 最近读取 ${dateInfo} 北京时间 ${info.failed?.length?' · 部分延迟':''}</summary>
-      ${times.map(([name,t])=>`<p>${esc(name)} · ${date(t)}</p>`).join('')}
+      ${times.map(([name,t])=>`<p>${esc(name)} · ${date(t)}${info.fallback?.includes(name)?' · 使用 Google News RSS 备用源':''}</p>`).join('')}
       ${info.failed?.length?'更新失败 · '+esc(info.failed.join(' / ')):''}</details>`}
     ${!looks&&tags.length?`<div class="mentions"><small>近 7 天样本标题提及</small>${tags.map(([b,n])=>`<button data-topic="${esc(b)}">${esc(b)} <b>${n}</b></button>`).join('')}</div>`:''}
     <div class="toolbar"><b>${list.length} 条${looks?'造型记录':'资讯'}</b>${lookCategory?`<button data-reset>清除筛选 · ${esc(lookCategory)} ×</button>`:''}<div class="selectors">
@@ -126,7 +186,8 @@ app.addEventListener('submit',e=>{
 });
 
 function render(){
-  if(mode!=='market')return stories();
+  const visual=mode==='visual';
+  if(mode!=='market'&&!visual)return stories();
 
   const active=new Map(feed.cards.map(i=>[i.id,i]));
   const sold=new Set(feed.sold);
@@ -146,9 +207,19 @@ function render(){
   if(!seasons.includes(season))season='';
   const scores={};
   for(const c of Object.values(choices))scores[c.group]=(scores[c.group]||0)+(c.vote==='keep'?1:-1);
-  const filtered=selected.filter(i=>(!category||category===i.category)&&(!season||season===i.season)&&(!advice||advice===i.pricing.tone));
+  const labels=[...new Set(selected.flatMap(i=>i.attrs||[]))];
+  if(!labels.includes(Number(attribute)))attribute='';
+  const filtered=selected.filter(i=>(!attribute||i.attrs.includes(Number(attribute)))&&(!category||category===i.category)&&(!season||season===i.season)&&(!advice||advice===i.pricing.tone));
   const live=filtered.filter(i=>choices[i.id]?.vote!=='skip');
+  const taste=Vision.preference(feed.cards,choices);
+  const seenCovers=new Set(feed.cards.filter(i=>choices[i.id]?.vote).map(i=>i.vector));
+  const unseen=live.filter(i=>{
+    if(!i.vector||seenCovers.has(i.vector))return false;
+    seenCovers.add(i.vector);
+    return true;
+  });
   const tabs={
+    ...(taste?{taste:['猜你喜欢',unseen]}:{}),
     picks:['看图精选',live.filter(i=>i.note)],
     all:['全部挂牌',live],
     recent:['24h 新发现',live.filter(i=>since(i.first,24))],
@@ -157,28 +228,36 @@ function render(){
     keep:['已留意',live.filter(i=>choices[i.id]?.vote==='keep')],
     skip:['已跳过',filtered.filter(i=>choices[i.id]?.vote==='skip')]
   };
+  if(!tabs[tab])tab='picks';
   if(tab==='picks'&&!tabs.picks[1].length&&live.length)tab='all';
-  const group=tabs[tab][1];
+  const group=visual?(reference?Vision.rank(live,reference):live.filter(i=>i.vector)):tabs[tab][1];
   const score=i=>scores[i.brand+' '+i.category]||0;
   if(sort==='asc'||sort==='desc')group.sort((a,b)=>(a.amount-b.amount)*(sort==='asc'?1:-1));
-  else if(tab==='recent'||tab==='drops')group.sort((a,b)=>Date.parse(b[tab==='recent'?'first':'drop'])-Date.parse(a[tab==='recent'?'first':'drop']));
-  else group.sort((a,b)=>score(b)-score(a));
+  else if(!visual&&tab==='taste'){
+    const mentions=new Map(feed.brands.map(b=>[b,feed.press.news.filter(n=>n.brands.includes(b)&&since(n.date,168)).length]));
+    const affinity=new Map(group.map(i=>[i.id,taste(i)+(i.pricing.tone==='buy'?0.025:0)+0.002*Math.min(5,mentions.get(i.brand)||0)]));
+    group.sort((a,b)=>affinity.get(b.id)-affinity.get(a.id));
+  }
+  else if(!visual&&(tab==='recent'||tab==='drops'))group.sort((a,b)=>Date.parse(b[tab==='recent'?'first':'drop'])-Date.parse(a[tab==='recent'?'first':'drop']));
+  else if(!visual)group.sort((a,b)=>score(b)-score(a));
   const stamps=Object.values(feed.sources).sort();
   const stale=statusText||Date.now()-Date.parse(stamps.at(-1))>95*60000;
-  app.innerHTML=`<header><div><h1>Archive <span>选品台</span></h1></div>${nav()}
+  app.innerHTML=`<header><div><h1>Archive <span>${visual?'以图找款':'选品台'}</span></h1></div>${nav()}
     <details class="status ${stale?'old':''}"><summary>${esc(statusText|| (stale?'历史快照':'最近采集'))} · ${date(stamps.at(-1))} 北京时间</summary>
     ${Object.entries(feed.sources).map(([k,t])=>`<p>${esc(k)} · ${date(t)} ${feed.failed.includes(k)?'更新失败':''}</p>`).join('')}
     <p>每 30 分钟计划采集一次，平台可能延迟。新发现按首次观察时间计算，挂价以采集时为准。</p></details></header>
     ${alerts.length?`<details class="alerts" open><summary>关注动态 · ${alerts.length}</summary>${alerts.join('')}</details>`:''}
+    ${visual?searchPanel():''}
     <nav>${['',...feed.brands].map(v=>`<button data-brand="${esc(v)}" class="${brand===v?'selected':''}">${esc(v||'全部品牌')} <small>${feed.cards.filter(i=>!v||i.brand===v).length}</small></button>`).join('')}</nav>
-    <div class="toolbar"><div class="tabs">${Object.entries(tabs).map(([v,[t,items]])=>`<button data-tab="${v}" class="${tab===v?'selected':''}">${t} <small>${items.length}</small></button>`).join('')}</div>
+    <div class="toolbar"><div class="tabs">${visual?`<strong>${group.length} 件${reference?'按相似度检索':'可作参考'}</strong>`:Object.entries(tabs).map(([v,[t,items]])=>`<button data-tab="${v}" class="${tab===v?'selected':''}">${t} <small>${items.length}</small></button>`).join('')}</div>
     <div class="selectors">
     <select aria-label="品类" id="category">${option('',category,'全部品类')}${categories.map(v=>option(v,category)).join('')}</select>
+    <select aria-label="服装细节" id="attr">${option('',attribute,'全部细节')}${labels.map(k=>option(String(k),attribute,feed.attrs[k])).join('')}</select>
     <select aria-label="季节" id="season">${option('',season,'全部季节')}${seasons.map(v=>option(v,season)).join('')}</select>
     <select aria-label="建议" id="advice">${[['','全部建议'],['buy','可考虑购买'],['wait','议价或等降价'],['neutral','需要再看']].map(([v,t])=>option(v,advice,t)).join('')}</select>
-    <select aria-label="排序" id="sort">${[['','推荐顺序'],['asc','挂价从低到高'],['desc','挂价从高到低']].map(([v,t])=>option(v,sort,t)).join('')}</select>
+    <select aria-label="排序" id="sort">${[['',visual&&reference?'相似度优先':'推荐顺序'],['asc','挂价从低到高'],['desc','挂价从高到低']].map(([v,t])=>option(v,sort,t)).join('')}</select>
     </div></div>
-    <div class="context">Grailed · 美元挂价与已售样本 · 季节和成色按卖家标注，真伪未核实<span>${persistent?'留意与跳过仅保存在当前浏览器，影响同类排序。':'浏览器限制存储，偏好仅限本次访问。'}</span></div>
+    <div class="context">${visual?'相似度仅供对比，无法鉴定同款。':tab==='taste'?'视觉偏好优先，购买建议和近 7 天品牌报道略微影响排序。':''}Grailed · 美元挂价 · 细节标签按 Fashionpedia 匹配卖家标题，真伪未核实<span>${persistent?'留意与跳过仅保存在当前浏览器，影响同类排序。':'浏览器限制存储，偏好仅限本次访问。'}</span></div>
     <div class="grid">${group.slice(0,limit).map(card).join('')}</div>
     ${group.length>limit?`<button id="more">再看 ${Math.min(12,group.length-limit)} 件</button>`:''}
     ${group.length?'':'<div class="empty">暂时没有符合条件的记录。<button id="clear">查看全部挂牌</button></div>'}`;
@@ -188,6 +267,22 @@ app.addEventListener('click',e=>{
   if(!btn) return;
   const d=btn.dataset;
   if(btn.closest('form'))return;
+  if(d.offers){
+    comparing=d.offers;
+    btn.textContent='正在查询…';
+    send('setComponentValue',{dataType:'json',value:{listing:d.offers,nonce:Date.now()}});
+    return;
+  }
+  comparing='';
+  if(btn.id==='selectPhoto')return document.getElementById('photoFile').click();
+  if(btn.id==='removePhoto'){startVisual();return render();}
+  if(d.similar){
+    startVisual(feed.cards.find(i=>i.id===d.similar));
+    render();
+    app.scrollIntoView({block:'start'});
+    return;
+  }
+  if(d.mode||d.coverage||d.looks||d.match){resetPhoto();attribute=sort='';}
   if(d.mode||'reset' in d){
     mode=d.mode||mode;brand=category=season=advice=newsType=keyword=lookCategory='';tab='picks';
   }
@@ -207,15 +302,17 @@ app.addEventListener('click',e=>{
     return save();
   }
   if(d.forget){delete choices[d.forget];return save();}
-  if('brand' in d){brand=d.brand;category=season=advice='';tab='picks';}
-  if(d.tab){tab=d.tab;advice='';}
-  if(btn.id==='clear'){category=season=advice='';tab='all';}
+  if('brand' in d){brand=d.brand;category=season=advice=attribute='';tab='picks';}
+  if(d.tab){tab=d.tab;advice='';if(tab==='taste')sort='';}
+  if(btn.id==='clear'){brand=category=season=advice=attribute='';tab='all';}
   limit=btn.id==='more'?limit+12:12;
   render();
 });
 app.addEventListener('change',e=>{
   const el=e.target;
-  if(el.matches('input')){
+  if(el.id==='photoFile')return findPhoto(el.files[0]);
+  if(el.id==='attr')attribute=el.value;
+  if(el.type==='number'){
     const c=choices[el.closest('article').dataset.id];
     c.target=el.valueAsNumber>0&&el.validity.valid?el.valueAsNumber:null;
     return save();
@@ -233,9 +330,9 @@ app.addEventListener('error',e=>{if(e.target.tagName==='IMG')e.target.hidden=tru
 window.addEventListener('message',e=>{
   if(e.source!==window.parent||e.data?.type!=='streamlit:render')return;
   const {payload,status}=e.data.args;
-  if(!mode)mode=e.data.args.view||'market';
-  if(lastPayload===payload&&status===statusText)return;
-  feed=JSON.parse(payload);lastPayload=payload;statusText=status;
+  if(!mode)mode=['visual','looks','press'].includes(e.data.args.view)?e.data.args.view:'market';
+  if(lastPayload===payload&&status===statusText&&!comparing)return;
+  feed=JSON.parse(payload);lastPayload=payload;statusText=status;Vision.refresh(feed.cards);
   render();
 });
 new ResizeObserver(()=>send('setFrameHeight',{height:Math.ceil(app.getBoundingClientRect().height)+4})).observe(app);

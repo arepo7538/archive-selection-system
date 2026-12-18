@@ -8,11 +8,13 @@ on:
     paths:
       - ".github/workflows/market.yml"
       - "requirements-collector.txt"
+      - "requirements-vision.txt"
       - "studio/**"
       - "grailed_source.py"
       - "personal_agent/raf.py"
       - "personal_agent/designers.py"
       - "tests/test_public_feed.py"
+      - "tests/visual.test.mjs"
 permissions:
   contents: write
 concurrency:
@@ -22,17 +24,32 @@ jobs:
   refresh:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: python -m pip install -r requirements-collector.txt
+      - name: Cache checksum-verified FashionCLIP encoder
+        uses: actions/cache@v4
+        with:
+          path: .vision-model
+          key: fashion-clip-vision-c6d61df3
+      - name: Install image indexing tools
+        id: vision
+        continue-on-error: true
+        run: python -m pip install -r requirements-vision.txt
       - name: Check public feed invariants
-        run: python3 -m unittest discover -s tests -p test_public_feed.py
+        run: |
+          python3 -m unittest discover -s tests -p test_public_feed.py
+          node --check studio/live_web/app.js
+          node --test tests/visual.test.mjs
       - name: Refresh public prices and preserve the last successful feeds
         shell: bash
+        env:
+          RSSHUB_BASE_URL: ${{ vars.RSSHUB_BASE_URL }}
+          HAS_VISION: ${{ steps.vision.outcome }}
         run: |
           set -euo pipefail
           parents=()
@@ -45,6 +62,9 @@ jobs:
             if [ "$code" != 2 ]; then exit "$code"; fi
           fi
           python3 -m studio.public_feed board.json
+          if [[ "$HAS_VISION" == success ]]; then
+            timeout 300s python3 -m studio.vision board.json .vision-model || echo "::warning::Retaining last verified image features"
+          fi
           # Only the single allowlisted file enters the independent data branch.
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'

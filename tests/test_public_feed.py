@@ -101,3 +101,53 @@ class DeploymentTests(TestCase):
         fresh=press.update({},NOW,lambda name:data)
         self.assertEqual(len(fresh['news']),1)
         self.assertNotIn('NO BODY',json.dumps(fresh))
+
+
+class PluginTests(TestCase):
+    def test_index_is_bound_to_model_and_exact_photo(self):
+        from studio import vision
+        index = vision.seed()
+        for code in index['entries'].values():
+            self.assertTrue(vision.valid(code))
+        self.assertGreater(len(index['entries']), 100)
+        key = vision.key('https://media-assets.grailed.com/prd/listing/temp/test')
+        code = next(iter(index['entries'].values()))
+        sample = dict(sha=vision.SHA, entries={key:code})
+        row = {'image':'https://media-assets.grailed.com/prd/listing/temp/test'}
+        self.assertEqual(vision.indexed([row], sample),sample['entries'])
+        self.assertFalse(vision.indexed([dict(image=row['image']+'x')],sample))
+        self.assertFalse(vision.indexed([row], dict(sample,sha='alternate')))
+        self.assertFalse(vision.valid('A'*684))
+        with self.assertRaises(ValueError):
+            vision.cover('https://example.com/x')
+
+    def test_fashionpedia_title_matches(self):
+        from studio.attributes import match
+        self.assertEqual(match('Raf Simons distressed camo bomber'),[22,297,321])
+        self.assertEqual(match('Undercover zippered blazer'),[17])
+        self.assertNotIn(321,match('camomile jacket'))
+
+    def test_apis_opt_in_and_distinct_from_sales(self):
+        from studio import shops
+        env={k:'unused' for keys in shops.KEYS.values() for k in keys}
+        with patch.object(shops,'request') as req:
+            self.assertEqual(shops.search('Raf Simons','Bomber',{},None),{})
+            self.assertEqual(shops.search('unknown','Bomber',env,None),{})
+            req.assert_not_called()
+            req.side_effect=[{'itemSummaries':[dict(title='Raf',price={'value':'350','currency':'USD'},
+                                                   itemWebUrl='https://www.ebay.com/itm/1')]},
+                             {'Items':[dict(itemName='Raf',itemPrice=52000,itemUrl='https://item.rakuten.co.jp/a/b')]}]
+            result=shops.search('Raf Simons','Bomber',env,lambda:'test')
+            self.assertEqual(result['eBay'][0]['currency'],'USD')
+            self.assertEqual(result['Rakuten'][0]['currency'],'JPY')
+            self.assertNotIn('unused',json.dumps(result))
+            self.assertNotIn('sold',json.dumps(result))
+            self.assertIsNone(shops.quote('x',100,'USD','https://ebay.com.example.org/','ebay.com'))
+            self.assertIsNone(shops.quote('x','nan','USD','https://ebay.com/','ebay.com'))
+
+    def test_rsshub_fallback_is_marked(self):
+        with patch.object(press,'parse',return_value=[]),patch.object(press,'download',return_value=b'xml') as fallback:
+            news,used=press.collect(press.HUB,NOW,lambda _: (_ for _ in ()).throw(TimeoutError()))
+            self.assertTrue(used)
+            self.assertIn('fashionnetwork.com',fallback.call_args.args[0])
+            self.assertEqual(news,[])

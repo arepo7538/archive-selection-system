@@ -1,8 +1,16 @@
 # Archive Selection System
 
-[打开实时选品](https://archive-selection-system-2qhfvjhxgpcsauqfsqkzbm.streamlit.app/) · [查看名人上身](https://archive-selection-system-2qhfvjhxgpcsauqfsqkzbm.streamlit.app/?view=looks) · [浏览潮流资讯](https://archive-selection-system-2qhfvjhxgpcsauqfsqkzbm.streamlit.app/?view=press) · [查看采集运行记录](https://github.com/arepo7538/archive-selection-system/actions/workflows/market.yml)
+[以图找款](https://archive-selection-system-2qhfvjhxgpcsauqfsqkzbm.streamlit.app/?view=visual) · [打开实时选品](https://archive-selection-system-2qhfvjhxgpcsauqfsqkzbm.streamlit.app/) · [查看名人上身](https://archive-selection-system-2qhfvjhxgpcsauqfsqkzbm.streamlit.app/?view=looks) · [浏览潮流资讯](https://archive-selection-system-2qhfvjhxgpcsauqfsqkzbm.streamlit.app/?view=press) · [查看采集运行记录](https://github.com/arepo7538/archive-selection-system/actions/workflows/market.yml)
 
 从一件喜欢的衣服出发，对照已售记录、穿搭报道和自己的目标价。首页覆盖 Helmut Lang、Raf Simons、Maison Margiela、Undercover、Balenciaga 和 Vetements。早期 Raf Simons 筛选以同名主线为主。品牌、成色、季节均为卖家线索，未经独立鉴定。
+
+## 以图找款与个人推荐
+
+1. 在商品卡点「找相似款」即可搜索当前已建索引的挂牌，也可以从「以图找款」选择参考图。支持不超过 12 MB 的 JPG、PNG 或 WebP。模型取中心正方形，穿搭图建议先裁出目标衣物。
+2. 搜索结果保留同类成交估价、回测、购买建议与降价。余弦相似度衡量图片特征接近程度，不能鉴定同款、年代或真伪。背景和拍摄角度会影响结果。用「全部细节」可按 [Fashionpedia](https://github.com/cvdfoundation/fashionpedia) 的属性筛选，标签只来自卖家标题。
+3. 在当前浏览器留意至少一件已建索引的在售商品后，选品页会出现「猜你喜欢」。系统优先找接近已留意款的图片，降低接近已跳过款的排序，排除已操作和同图商品。可考虑购买与近期品牌报道只影响推荐顺序。
+
+参考图在浏览器内通过 [ONNX Runtime Web](https://onnxruntime.ai/docs/get-started/with-javascript/web.html) 运行 [FashionCLIP 量化模型](https://huggingface.co/ff13/fashion-clip)，首次选择本地图片需联网加载约 89 MB 权重及推理组件。图片和查询特征不会上传或保存到偏好，清除参考或切换栏目可移除。直接使用商品卡找相似无需下载模型。
 
 ## 看板怎么用
 
@@ -15,15 +23,26 @@
 
 ## 更新和价格判断
 
-[GitHub Actions 工作流](.github/workflows/market.yml) 每小时第 13、43 分钟计划采集 8 组 Grailed 公开挂牌与已售数据，约每小时轮询新闻。失败的订阅会在下一轮单独重试。GitHub 的调度可能延迟。[数据分支](https://github.com/arepo7538/archive-selection-system/tree/market-data) 只保存公开快照 `board.json`。Streamlit 会话开启时每 5 分钟检查一次更新。休眠时采集由 Actions 独立执行。某一路请求失败会保留该路上次结果，无法读取数据分支时会回退到会话缓存或随版本附带的有日期快照。展开时间标签可核对采集状态。
+[GitHub Actions 工作流](.github/workflows/market.yml) 每小时第 13、43 分钟计划采集 8 组 Grailed 公开挂牌与已售数据，约每小时轮询新闻。失败的订阅会在下一轮单独重试。GitHub 的调度可能延迟。[数据分支](https://github.com/arepo7538/archive-selection-system/tree/market-data) 只保存公开快照 `board.json`，其中包含公开商品主图的数字特征。Streamlit 会话开启时每 5 分钟检查一次更新。休眠时采集由 Actions 独立执行。某一路请求失败会保留该路上次结果，无法读取数据分支时会回退到会话缓存或随版本附带的有日期快照。展开时间标签可核对采集状态。
 
 同类成交预测仅使用公开已售金额。优先匹配品牌、品类、款式、季节与成色，取近三年最近至多 30 条记录的中位数。常见区间覆盖中间 50% 的记录。少于 5 条或一年内没有成交时不给预测。费用和汇率另计。卡片内可展开对照样本与按历史时点回测的绝对百分比误差中位数。建议同时考虑价格偏差和证据质量，无法保证单件的价格、真伪或合身程度。仅 Grailed 用于成交预测，媒体与个人记录不混入成交样本。
 
 ## 数据和开源组件
 
-- [feedparser](https://github.com/kurtmckee/feedparser) 负责解析公开订阅。直接来源有 [Hypebeast](https://hypebeast.com/fashion/feed)、[Highsnobiety](https://www.highsnobiety.com/feeds/rss)、[Fashionista](https://fashionista.com/.rss/full/)、[GQ](https://www.gq.com/feed/rss)、[Vogue](https://www.vogue.com/feed/rss)、[GQ UK](https://www.gq-magazine.co.uk/feed/rss) 与 [Vogue UK](https://www.vogue.co.uk/feed/rss)，另有 3 组 Google News RSS 搜索。只保存标题元数据和链接，原文与图片归对应权利人。
+- [feedparser](https://github.com/kurtmckee/feedparser) 负责解析公开订阅。直接来源有 [Hypebeast](https://hypebeast.com/fashion/feed)、[Highsnobiety](https://www.highsnobiety.com/feeds/rss)、[Fashionista](https://fashionista.com/.rss/full/)、[GQ](https://www.gq.com/feed/rss)、[Vogue](https://www.vogue.com/feed/rss)、[GQ UK](https://www.gq-magazine.co.uk/feed/rss) 与 [Vogue UK](https://www.vogue.co.uk/feed/rss)，另有 3 组 Google News RSS 搜索、[GNews](https://github.com/ranahaani/GNews) 穿搭检索与 [RSSHub](https://github.com/DIYgod/RSSHub) 的 FashionNetwork 头条。后两路失败时尝试 Google News RSS，展开订阅状态可核对。只保存标题元数据和链接，原文与图片归对应权利人。
 - [数据源和研究笔记](docs/trend-sources.md) 记录工具选型、归因边界和可扩展方向。
 - 云端不读取私人 SQLite 库、个人实拍、会话、偏好文件或密钥。私人工作台与线上公开数据分开维护。
+
+## 扩展接口和采集配置
+
+- eBay 与日本乐天的在售比价按需查询。分别在 Streamlit Secrets 顶层配置 `EBAY_CLIENT_ID`、`EBAY_CLIENT_SECRET` 和 `RAKUTEN_APP_ID`、`RAKUTEN_ACCESS_KEY`，还需对应平台授予生产访问权限。未配置的平台保留手动比价外链。密钥只从服务端环境变量读取。报价缓存 15 分钟，区分 USD 和 JPY，未含运费，均不进入成交预测。
+- GitHub Actions 可用仓库变量 `RSSHUB_BASE_URL` 指定自建 HTTPS 服务，默认使用公开实例。请勿将凭据放入网址。源码和数据范围见 [接入说明](docs/trend-sources.md)。
+- 每轮行情采集只为缺失或更换主图的挂牌计算特征，图像处理失败时保留仍匹配的旧索引。看板显示可搜索数量。仅运行 Streamlit 不需要安装 Python 推理环境。手动建索引可在取得公开快照后执行下方命令。
+
+```sh
+python -m pip install -r requirements-vision.txt
+python -m studio.vision board.json .vision-model
+```
 
 ## 运行与验证
 

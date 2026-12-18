@@ -1,1 +1,2 @@
 feedparser==6.0.12
+gnews==0.8.6

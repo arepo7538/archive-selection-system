@@ -8,7 +8,7 @@ import sys
 
 from personal_agent import raf
 from personal_agent.designers import ROUTES
-from studio import market, pricing, press
+from studio import attributes, market, pricing, press, vision
 
 HERE = Path(__file__).resolve().parent
 SOURCES = {
@@ -105,6 +105,7 @@ def refresh(previous, fetch=market.fetch):
     now = datetime.now(timezone.utc)
     current = dict(version=1, feeds=feeds, failed=failed,
                    press=press.update(previous.get('press', {}), now))
+    current['vision'] = previous.get('vision') or vision.seed()
     current['history'] = track(previous, current, now)
     if failed:
         print('::warning::Retained older marketplace feeds: ' + ', '.join(failed))
@@ -137,7 +138,12 @@ def board(snapshot):
                           first=event.get('first'), drop=event.get('drop'), was=event.get('was')))
     order = {key: index for index, key in enumerate(NOTES)}
     cards.sort(key=lambda item: order.get(item['id'],len(order)))
+    features = vision.indexed(cards, snapshot.get('vision') or vision.seed())
+    for item in cards:
+        item['vector'] = features.get(vision.key(item['image']))
+        item['attrs'] = attributes.match(item['title'])
     return dict(cards=cards, sales=sales, sources=sources, failed=snapshot['failed'],
+                attrs=attributes.NAMES, model=dict(url=vision.MODEL, sha=vision.SHA),
                 press=snapshot.get('press', {}), looks=json.loads((HERE/'style_sources.json').read_text()),
                 marketReports=json.loads((HERE/'market_reports.json').read_text()), terms=market.TERMS,
                 brands=list(ROUTES.values()), collections=raf.COLLECTIONS,

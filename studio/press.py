@@ -1,7 +1,9 @@
 """Read publisher feeds. Keep headline metadata and links only, never copied article bodies."""
 from calendar import timegm
 from datetime import datetime, timezone, timedelta
+from email.utils import parsedate_tz, mktime_tz
 from html import unescape
+import os
 import re
 from urllib.parse import urlencode, urlparse
 from urllib.request import Request, urlopen
@@ -14,6 +16,9 @@ def google(query):
         {'q': query + ' when:30d', 'hl':'en-US', 'gl':'US', 'ceid':'US:en'})
 
 
+HUB = 'RSSHub · FashionNetwork'
+STREET = 'GNews · Archive 穿搭'
+QUERY = '("Raf Simons" OR "Helmut Lang" OR "Margiela" OR "Vetements") (outfit OR wears OR wore OR archive)'
 FEEDS = {
     'Hypebeast': 'https://hypebeast.com/fashion/feed',
     'Highsnobiety': 'https://www.highsnobiety.com/feeds/rss',
@@ -25,6 +30,8 @@ FEEDS = {
     'Archive 品牌': google('("Raf Simons" OR "Helmut Lang" OR "Maison Margiela" OR "Jun Takahashi")'),
     '街头时装': google('("Balenciaga" OR "Vetements" OR "Undercover Japan") fashion'),
     '名人造型': google('(site:gq.com OR site:vogue.com OR site:highsnobiety.com) (wore OR wearing OR outfit OR "street style")'),
+    STREET: google(QUERY),
+    HUB: (os.environ.get('RSSHUB_BASE_URL') or 'https://rsshub.app').rstrip('/')+'/fashionnetwork/headline',
 }
 CLOTHING = re.compile(r'jacket|hoodie|runway|fashion|sneaker|designer|lookbook|denim|parka|menswear|streetwear|outfit|style|collection|couture|jeans|wore|knit|wearing|coat\b', re.I)
 STYLING = re.compile(r'\b(?:wore|wearing|wears|styled|outfit|spotted in|dressed in|street style|red carpet|airport style|best dressed)\b',re.I)
@@ -41,13 +48,31 @@ def label(title):
     return brands, kind, classify(title)[1]
 
 
+def gnews_entries():
+    from gnews import GNews
+    from gnews.exceptions import GNewsException
+    try:
+        rows = GNews(language='en',country='US',period='30d',max_results=25,max_retries=0).get_news(QUERY)
+    except GNewsException as error:
+        raise OSError('GNews unavailable') from error
+    entries = []
+    for row in rows:
+        stamp = parsedate_tz(row.get('published date') or '')
+        if stamp:
+            source = row.get('publisher')
+            entries.append(dict(title=row.get('title',''),link=row.get('url',''),
+                                published_parsed=datetime.fromtimestamp(mktime_tz(stamp), timezone.utc).utctimetuple(),
+                                source=source if isinstance(source,dict) else {}))
+    return entries
+
+
 def parse(name, body, now):
     import feedparser
-    parsed = feedparser.parse(body)
-    if not parsed.entries:
+    entries = body if isinstance(body,list) else feedparser.parse(body).entries
+    if not entries:
         raise ValueError('Empty or invalid RSS response')
     items = []
-    for e in parsed.entries[:100]:
+    for e in entries[:100]:
         stamp = e.get('published_parsed') or e.get('updated_parsed')
         url = e.get('link','')
         title = re.sub(r'<[^>]*>', '', unescape(e.get('title',''))).strip()
@@ -61,32 +86,54 @@ def parse(name, body, now):
         brands,kind,category = label(title)
         if len(title) < 18 or (not brands and not CLOTHING.search(title)):
             continue
-        items.append(dict(title=title[:240], date=when.date().isoformat(), source=source[:60],
+        items.append(dict(title=title[:240], date=when.date().isoformat(), source=source[:60], channel=name,
                           url=url, brands=brands, kind=kind, category=category))
     return items
 
 
-def read(name):
-    request = Request(FEEDS[name], headers={'User-Agent':'ArchiveSelection/1.0 RSS reader'})
+def download(url):
+    if urlparse(url).scheme != 'https':
+        raise ValueError('Use an HTTPS subscription')
+    request = Request(url, headers={'User-Agent':'ArchiveSelection/1.0 RSS reader'})
     with urlopen(request, timeout=12) as response:
         return response.read(2_000_000)
+
+
+def read(name):
+    return gnews_entries() if name == STREET else download(FEEDS[name])
+
+
+def collect(name, now, reader):
+    try:
+        return parse(name,reader(name),now),False
+    except (OSError,ValueError,TypeError,KeyError,ImportError,OverflowError):
+        if name not in (HUB,STREET):
+            raise
+        fallback = google('site:fashionnetwork.com fashion') if name == HUB else FEEDS[STREET]
+        return parse('Google News RSS',download(fallback),now),True
 
 
 def update(previous, now, reader=read):
     partial = previous.get('checked') and now-datetime.fromisoformat(previous['checked']) < timedelta(minutes=55)
     pending = set(previous.get('failed', ())) if partial else set(FEEDS)
+    pending.update(FEEDS.keys() - previous.get('times',{}).keys())
     if not pending:
         return previous
     incoming, failed, times = [], [], dict(previous.get('times',{}))
+    fallback = set(previous.get('fallback', ()))
     for name in FEEDS:
         if name not in pending:
             continue
         try:
-            records = parse(name,reader(name),now)
+            records, backup = collect(name,now,reader)
+            if backup:
+                fallback.add(name)
+            else:
+                fallback.discard(name)
             incoming.extend(records)
             times[name] = now.isoformat()
             print(name, len(records), flush=True)
-        except (OSError, ValueError, TypeError, KeyError, OverflowError) as exc:
+        except (OSError, ValueError, TypeError, KeyError, OverflowError, ImportError) as exc:
             print('Kept previous headlines:',name,type(exc).__name__,flush=True)
             failed.append(name)
     seen, news = set(), []
@@ -98,5 +145,5 @@ def update(previous, now, reader=read):
         seen.update((title,item['url']))
         news.append(item)
     # A targeted retry should not postpone the next full hourly update.
-    return dict(news=news[:200], failed=failed,
+    return dict(news=news[:300], failed=failed, fallback=sorted(fallback),
                 checked=previous['checked'] if partial else now.isoformat(), times=times)
