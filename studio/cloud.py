@@ -21,7 +21,8 @@ def revision():
     files = ('public_feed.py', 'market.py', 'pricing.py', 'editorial.json',
              'style_sources.json', 'market_reports.json', 'live_web/app.js',
              'attributes.py', 'vision.py', 'initial/vision.json', 'live_web/visual.js',
-             'shops.py', 'live_web/shops.js', 'fx.py', 'live_web/fx.js')
+             'shops.py', 'live_web/shops.js', 'fx.py', 'live_web/fx.js',
+             'outfits.py','look_market.py','look_edits.json','initial/outfits.json','live_web/looks.js')
     return tuple((HERE/name).stat().st_mtime_ns for name in files)
 
 

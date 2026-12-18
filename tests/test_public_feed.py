@@ -64,7 +64,7 @@ class DeploymentTests(TestCase):
                      results=[dict(record(1,100),seller='private'),record(2,70,True)])
             (Path(folder)/'Vetements bomber.json').write_text(json.dumps(raw))
         previous=feed.initial()
-        with patch.object(press,'update',return_value={}), patch('builtins.print'):
+        with patch.object(press,'update',return_value={}), patch('studio.outfits.update',return_value={}), patch('builtins.print'):
             fresh=feed.refresh(previous,fetch)
         self.assertEqual(len(fresh['failed']),7)
         self.assertEqual(fresh['feeds']['raf-early'],previous['feeds']['raf-early'])
@@ -237,3 +237,80 @@ class PluginTests(TestCase):
             self.assertTrue(used)
             self.assertIn('fashionnetwork.com',fallback.call_args.args[0])
             self.assertEqual(news,[])
+
+
+class OutfitTests(TestCase):
+    def test_sitemap_and_item_links_only_accept_expected_hosts(self):
+        from studio import outfits
+        xml = '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + ''.join(
+            f'<url><loc>https://{path}</loc></url>' for path in [
+                'whatsonthestar.com/outfit/one', 'other.example/outfit/two',
+                'whatsonthestar.com/outfit/three', 'whatsonthestar.com/outfit/one']) + '</urlset>'
+        self.assertEqual(outfits.recent_pages(xml),[outfits.STAR+'/outfit/one',outfits.STAR+'/outfit/three'])
+        self.assertFalse(outfits.safe('https://cna.st@other.example/item','cna.st'))
+        self.assertFalse(outfits.safe('javascript:alert(1)','cna.st'))
+
+    def test_outfit_and_seller_evidence(self):
+        from studio import outfits
+        body = """<meta property="og:image" content="https://cdn.whatsonthestar.com/1.jpg">
+           <div>Performer<span class="outfit-date">December 10, 2026 · Paris</span></div>
+           <a href="/item/a"><i class="brand-name">Raf Simons</i>
+             <span class="item-name">History of My World Parka</span> $1,100</a>"""
+        offer = """<script type="application/ld+json">{"@type":"Product","offers":{
+          "priceCurrency":"USD","price":"995","availability":"https://schema.org/InStock",
+          "seller":{"name":"Example"}}}</script>"""
+        url=outfits.STAR+'/outfit/person'
+        item=outfits.star_look(body,url,NOW,lambda u:offer)
+        self.assertEqual(item['person'],'Performer')
+        product=item['products'][0]
+        self.assertEqual((product['price'],product['store'],product['kind']),(995,'Example','source'))
+        self.assertTrue(product['stock'])
+        self.assertEqual(outfits.star_item(offer.replace('InStock','SoldOut'),url),{'sold':True})
+        self.assertIsNone(outfits.star_look(body.replace('2026','2025'),url,NOW))
+        self.assertIsNone(outfits.star_look(body.replace('2026','2027'),url,NOW))
+
+    def test_editor_picks_stay_with_their_own_photo(self):
+        from studio import outfits
+        def block(key):
+            return f"""<figure class="AssetEmbed"><img src="https://assets.vogue.com/{key}.jpg"></figure>
+              <p>{key} Doe wore a coat.</p><div class="UnifiedProductCardWrapper">
+              <p>Label</p><h3>{key} coat</h3>
+              <a data-testid="Button" href="https://cna.st/a"><p>Retail</p> $400 $300</a></div>"""
+        body='<article><time datetime="2026-12-16"></time>'+block('Jane')+block('John')+'</article>'
+        items=outfits.vogue(NOW,lambda u:body)
+        self.assertEqual([r['person'] for r in items],['Jane Doe','John Doe'])
+        self.assertEqual([p['title'] for p in items[0]['products']],['Jane coat'])
+        self.assertEqual(items[0]['products'][0]['kind'],'editor')
+        self.assertEqual(items[0]['products'][0]['price'],300)
+
+    def test_retries_keep_good_sources_and_do_not_redate_photos(self):
+        from studio import outfits,look_market
+        state=outfits.seed()
+        for name in ('vogue','street','grailed'):
+            state[name]['time']='2026-12-16T00:00:00+00:00'
+        first=state['vogue']['data'][0]
+        repeated={**first,'date':'2026-12-17'}
+        with patch.object(outfits,'street',side_effect=TimeoutError()) as street, \
+                patch.object(look_market,'refresh',return_value={'ny':{}}) as prices, \
+                patch.object(outfits,'vogue',return_value=[repeated]) as media,patch('builtins.print'):
+            new=outfits.update(state,NOW)
+            again=outfits.update(new,NOW)
+        self.assertEqual(again['failed'],['street'])
+        self.assertEqual(again['street'],state['street'])
+        self.assertEqual([r['date'] for r in again['vogue']['data'] if r['image']==first['image']],[first['date']])
+        self.assertEqual((street.call_count,prices.call_count,media.call_count),(2,1,1))
+
+    def test_grailed_filters_versions_and_separates_asking_prices(self):
+        from studio import look_market
+        item=dict(id=42,title='Raf Simons AW01 Riot Camo Bomber',designer='Raf Simons',
+                  image='https://media-assets.grailed.com/img',sold=False,price=9500)
+        for suffix in (' Inspired',' White',' Redux',' Snow',' Reconstructed'):
+            self.assertFalse(look_market.matches(dict(item,title=item['title']+suffix),'riot'))
+        self.assertFalse(look_market.matches(dict(item,title='Raf by Raf Simons Jeans'),'jeans'))
+        self.assertFalse(look_market.matches(dict(item,designer='Balenciaga',title='City Black Leather Sneakers'),'city'))
+        sold=[dict(item,id=n,image='',sold=True,sold_price=500+n*100,sold_at='2026-12-01T00:00:00Z') for n in range(5)]
+        few=look_market.offers([item]+sold[:4],'riot',NOW)
+        self.assertNotIn('median',few)
+        data=look_market.offers([item,item]+sold+[sold[1]],'riot',NOW)
+        self.assertEqual((data['count'],data['median'],len(data['offers'])),(5,700,1))
+        self.assertEqual(data['offers'][0]['kind'],'candidate')

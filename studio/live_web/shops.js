@@ -2,7 +2,7 @@
 // Hand-checked public listing references. Keep them separate from the API and from sold prices.
 const Shops=(()=>{
   const appURL='https://archive-selection-system-2qhfvjhxgpcsauqfsqkzbm.streamlit.app/';
-  const names={eBay:'eBay',Rakuten:'日本乐天'};
+  const names={Grailed:'Grailed',eBay:'eBay',Rakuten:'日本乐天'};
   const reportDate='2026-12-18';
   const references=[
     ['eBay','Raf Simons','卫衣','SS03 · Consumed Penelope 卫衣','M',1100,
@@ -26,7 +26,7 @@ const Shops=(()=>{
     parameters:'请检查应用设置',limit:'平台限流，稍后重试',offline:'查询失败，稍后重试',
     format:'暂时无法读取平台数据',empty:'暂无匹配商品'
   };
-  let shopBrand='',shopType='',platform='',pending=0,timeout=0,failed=false;
+  let anchor=null,shopBrand='',shopType='',platform='',pending=0,timeout=0,failed=false;
   function price(item){
     return Fx.price(item.price,item.currency);
   }
@@ -38,7 +38,7 @@ const Shops=(()=>{
       <button class="edit-link" data-mode="shops">
         <span class="eyebrow"><i></i> MARKET EDIT &nbsp; / &nbsp; 01</span>
         <strong>跨站选品 <span>↗</span></strong>
-        <small>eBay 与日本乐天 · 查看全部</small>
+        <small>Grailed · 闲鱼 · eBay · 日本乐天</small>
       </button>
       ${references.slice(0,2).map(i=>`<a class="tease" href="${esc(i.url)}" target="_blank" rel="noopener noreferrer">
         ${image(i)}<div><small>${names[i.provider]} · 参考挂价</small>
@@ -49,14 +49,77 @@ const Shops=(()=>{
     return `<a class="shop-item" target="_blank" rel="noopener noreferrer" href="${esc(item.url)}">
       ${image(item)}
       <div class="shop-copy"><small>${esc(item.brand)}${item.detail?' · '+esc(item.detail):''}</small>
-      <h2>${esc(item.title)} ↗</h2><strong>${price(item)}</strong><small>${label}</small></div></a>`;
+      <h2>${esc(item.title)} ↗</h2><strong>${price(item)}</strong>${delta(item.price,item.currency,phraseFor(item),names[item.provider])}<small>${label}</small></div></a>`;
   }
   function stamp(provider){
     return provider==='Rakuten'?`<!-- Rakuten Web Services Attribution Snippet FROM HERE -->
     <a href="https://developers.rakuten.com/" target="_blank">Supported by Rakuten Developers</a>
     <!-- Rakuten Web Services Attribution Snippet TO HERE -->`:'';
   }
+  function phraseFor(item){
+    const title=item.query||item.title;
+    return (title.toLowerCase().includes(item.brand.toLowerCase())?title:item.brand+' '+title).slice(0,90);
+  }
+  function delta(amount,unit,phrase,provider){
+    const yuan=Fx.toYuan(amount,unit);
+    return yuan==null?'':`<span class="xy-diff" data-cny="${yuan}" data-phrase="${esc(phrase)}" data-from="${esc(provider)}"></span>`;
+  }
+  const searchURL=phrase=>'https://www.goofish.com/search?q='+encodeURIComponent(phrase);
+  function xianyu(phrase){
+    return `<div class="xy">
+      <div><a href="${searchURL(phrase)}" rel="noopener noreferrer" target="_blank">闲鱼搜「${esc(phrase)}」 ↗</a>
+      <small>手动比价 · 可能需要登录。请核对同款、尺码和成色，填价仅本页使用。</small>
+      <select aria-label="选择与闲鱼比价的单品" data-compare hidden></select></div>
+      <label hidden>闲鱼 ¥ <input type="number" min="0.01" step="0.01" inputmode="decimal" autocomplete="off" placeholder="输入人民币" data-xy><output></output></label></div>`;
+  }
+  function setup(scope){
+    if(!scope)return;
+    const lines=scope.querySelectorAll('.xy-diff');
+    if(!lines.length)return;
+    const select=scope.querySelector('[data-compare]');
+    lines.forEach((line,n)=>{
+      const d=line.dataset;
+      select.add(new Option(`${d.from} · ¥${Number(d.cny).toLocaleString('zh-CN')} · ${d.phrase}`,n));
+    });
+    select.hidden=false;
+    select.closest('.xy').querySelector('label').hidden=false;
+    choose(select);
+  }
+  function choose(select){
+    const scope=select.closest('.deal-panel,.shop-compare');
+    const line=scope.querySelectorAll('.xy-diff')[select.selectedIndex];
+    const a=scope.querySelector('.xy a');
+    a.href=searchURL(line.dataset.phrase);
+    a.textContent=`闲鱼搜「${line.dataset.phrase}」 ↗`;
+    const input=scope.querySelector('[data-xy]');
+    input.value='';
+    adjust(input);
+  }
+  function adjust(input){
+    const ok=input.validity.valid&&input.valueAsNumber>0;
+    const scope=input.closest('.deal-panel,.shop-compare');
+    const selected=scope.querySelector('[data-compare]').selectedIndex;
+    scope.querySelectorAll('.xy-diff').forEach((line,n)=>{
+      if(n!==selected){line.textContent='';return;}
+      const diff=Math.round(input.valueAsNumber)-Number(line.dataset.cny);
+      line.textContent=!ok?'':diff===0?'与闲鱼约持平':`闲鱼约${diff<0?'低':'高'} ¥${Math.abs(diff).toLocaleString('zh-CN')}`;
+      input.nextElementSibling.textContent=line.textContent;
+    });
+  }
+  function grailed(){
+    const items=feed.cards.filter(i=>(!shopBrand||i.brand===shopBrand)&&(!shopType||i.category===shopType)&&choices[i.id]?.vote!=='skip');
+    if(anchor)items.sort((a,b)=>Number(b.id===anchor.id)-Number(a.id===anchor.id));
+    const more=`<button class="all-grailed" data-all data-match="${esc(shopBrand)}" data-cat="${esc(shopType)}">回选品看全部 ${items.length} 件与成交记录 →</button>`;
+    return `<div class="platform" data-platform="Grailed">
+      <div class="platform-head"><h2>Grailed <small>USD</small></h2><small class="online">${items.length} 件 · ${esc(statusText||'定时采集')}</small></div>
+      ${items.length?`<div class="snapshot-label">${anchor?'首件为当前选品 · ':''}展示 ${Math.min(4,items.length)} 件 · 采集时挂价</div>`:'<p class="no-shop">当前筛选下无挂牌。</p>'}
+      ${items.slice(0,4).map(i=>listing({brand:i.brand,title:i.name,query:i.title,image:i.image,url:link(i.id),provider:'Grailed',price:i.amount,currency:'USD',
+        detail:[i.size,date(i.observed)].filter(Boolean).join(' · ')},
+        `${esc(i.pricing.advice)} · ${i.pricing.price==null?'暂无预测':'同类预测 '+usd(i.pricing.price)}`)).join('')}
+      ${items.length?more:''}</div>`;
+  }
   function results(provider,standalone){
+    if(provider==='Grailed')return grailed();
     const enabled=!standalone&&feed.providers?.includes(provider);
     const query=enabled&&feed.quotes;
     const group=query&&query.brand===shopBrand&&query.category===shopType?query.groups?.[provider]:null;
@@ -76,11 +139,13 @@ const Shops=(()=>{
   }
   function page(standalone=false){
     const connected=!standalone&&feed.providers?.length;
-    const brands=connected?feed.brands:[...new Set(references.map(i=>i.brand))];
-    const types=connected?Object.keys(feed.terms):[...new Set(references.filter(i=>!shopBrand||i.brand===shopBrand).map(i=>i.category))];
+    const providers=Object.keys(names).filter(p=>!standalone||p!=='Grailed');
+    const brands=!standalone?feed.brands:[...new Set(references.map(i=>i.brand))];
+    const types=!standalone?Object.keys(feed.terms):[...new Set(references.filter(i=>!shopBrand||i.brand===shopBrand).map(i=>i.category))];
     if(!types.includes(shopType))shopType='';
+    const phrase=anchor?phraseFor(anchor):[shopBrand||'Raf Simons',shopType].filter(Boolean).join(' ');
     const controls=`<div class="shop-controls">
-      <select aria-label="筛选平台" id="platform">${option('',platform,'两个平台')}${Object.keys(names).map(k=>option(k,platform,names[k])).join('')}</select>
+      <select aria-label="筛选平台" id="platform">${option('',platform,'全部平台')}${providers.map(k=>option(k,platform,names[k])).join('')}</select>
       <select aria-label="筛选品牌" id="shopBrand">${option('',shopBrand,'全部品牌')}${brands.map(b=>option(b,shopBrand)).join('')}</select>
       <select aria-label="筛选品类" id="shopType">${option('',shopType,'全部品类')}${types.map(t=>option(t,shopType)).join('')}</select>
       ${connected?`<button id="fetchShop" ${pending||!shopBrand?'disabled':''}>${pending?'正在查询…':!shopBrand?'选品牌后查价':'查询在售'}</button>`:''}
@@ -88,15 +153,17 @@ const Shops=(()=>{
     return `<header>${masthead('跨站选品')}${standalone?`<a class="go-online" href="${appURL}">打开完整看板 ↗</a>`:nav()}</header>
       <div class="shop-heading"><div><span class="eyebrow">MARKET EDIT &nbsp; / &nbsp; USD + JPY → CNY</span>
       <h2>跨站选品</h2></div>${controls}</div>
-      <p class="shop-note">参考记录按收录时的公开页面整理，价格和库存可能已变。点击单品查看原站。人民币折算不含运费、税费和换汇成本，挂价不参与成交预测。</p>
+      <p class="shop-note">按品牌和品类对照，需核对款号、尺码和成色。参考记录的价格和库存可能已变。差额不含运费、税费和换汇成本。</p>
       ${Fx.note(true)}
-      <div class="shop-board ${platform?'one':''}">${Object.keys(names).filter(p=>!platform||platform===p).map(p=>results(p,standalone)).join('')}</div>
+      <div class="shop-compare">
+      ${xianyu(phrase)}
+      <div class="shop-board ${!standalone?'three':''} ${platform?'one':''}">${providers.filter(p=>!platform||platform===p).map(p=>results(p,standalone)).join('')}</div></div>
       ${standalone?`<p class="shop-note">本地文件仅展示参考记录。实时选品、个人推荐和接口报价请使用 <a href="${appURL}">Streamlit 看板 ↗</a></p>`:''}`;
   }
-  function open(brand='',category=''){
+  function open(brand='',category='',item=null){
+    anchor=item;
     shopBrand=brand;shopType=category;platform='';pending=0;failed=false;
     if(feed.providers?.length&&!shopBrand)shopBrand='Raf Simons';
-    if(!feed.providers?.length&&!references.some(i=>i.brand===brand))shopBrand=shopType='';
   }
   function request(brand,category){
     if(!brand||!feed.providers?.length)return;
@@ -121,24 +188,23 @@ const Shops=(()=>{
     if(!['platform','shopBrand','shopType'].includes(el.id))return false;
     if(el.id==='platform')platform=el.value;
     else {
+      anchor=null;
       if(el.id==='shopBrand'){shopBrand=el.value;shopType='';}
       if(el.id==='shopType')shopType=el.value;
       pending=0;failed=false;
     }
-    if(standalone)app.innerHTML=page(true);
+    if(standalone){app.innerHTML=page(true);setup(app.querySelector('.shop-compare'));}
     else render();
     return true;
   }
   function offers(i){
     const data=feed.quotes;
-    const fallback=references.filter(r=>r.brand===i.brand&&r.category===i.category);
-    const useful=fallback.length||feed.providers?.length;
-    const link=`<button class="request" data-shop="${i.id}">${useful?'查看两站商品与价格':'浏览跨站选品'} ↗</button>`;
+    const link=`<button class="request" data-shop="${i.id}">跨站比价 · Grailed / 闲鱼 / eBay / 乐天 →</button>`;
     if(!feed.providers?.length)return link;
     const ask=`<button class="request" data-offers="${i.id}" ${pending?'disabled':''}>${pending?'正在查询…':'查询在售报价'}</button>`;
     if(data?.brand!==i.brand||data?.category!==i.category)return ask+link;
     return `<div class="quotes">${Object.entries(data.groups||{}).map(([key,g])=>`<p>${names[key]}${g.sandbox?' 沙盒测试':''} · ${g.state==='ok'?date(g.time):problems[g.state]}</p>
       ${g.items.map(r=>`<a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${price(r)} · ${esc(r.title)} ↗</a>`).join('')}${stamp(key)}`).join('')}</div>${ask+link}`;
   }
-  return {page,teaser,open,check,request,receive,change,offers,lookup:()=>request(shopBrand,shopType)};
+  return {delta,xianyu,setup,choose,adjust,page,teaser,open,check,request,receive,change,offers,lookup:()=>request(shopBrand,shopType)};
 })();

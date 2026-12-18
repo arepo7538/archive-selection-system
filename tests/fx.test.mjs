@@ -14,6 +14,10 @@ test('prices keep the original quote and use same-day cross rates before roundin
   assert.equal(Fx.price(null),'暂无预测');
   assert.match(Fx.note(true),/2026-12-17/);
   assert.equal(Fx.approx(300,'CNY'),'');
+  assert.equal(Fx.toYuan(1100,'USD'),7376);
+  assert.equal(Fx.toYuan(684291,'JPY'),28465);
+  assert.equal(Fx.toYuan(null,'JPY'),null);
+  assert.equal(Fx.toYuan(100,'CNY'),null);
 });
 test('invalid, incomplete, future and expired rates never invent an estimate',()=>{
   const later=clock+8*86400000;
@@ -21,6 +25,7 @@ test('invalid, incomplete, future and expired rates never invent an estimate',()
                     {...rates,date:'2026-12-26',JPY:0},{date:'2026-12-26',CNY:7}]){
     assert.equal(Fx.select(bad,later),false);
     assert.equal(Fx.price(100,'JPY'),'JP¥100');
+    assert.equal(Fx.toYuan(100,'JPY'),null);
     assert.doesNotMatch(Fx.note(),/NaN|Infinity/);
   }
 });

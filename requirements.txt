@@ -11,5 +11,5 @@ langgraph>=0.1.0
 langchain-core>=0.1.0
 openai>=1.0.0
 
-# RSS and GNews. The ONNX indexing runtime belongs to the background worker only.
+# RSS, GNews and the outfit page parser. The ONNX indexing runtime belongs to the background worker only.
 -r requirements-collector.txt

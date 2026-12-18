@@ -1,0 +1,85 @@
+[
+  {
+    "person": "EJAE",
+    "date": "2026-12-17",
+    "kind": "舞台造型",
+    "source": "Red Carpet Fashion Awards",
+    "url": "https://www.redcarpet-fashionawards.com/2026/12/17/ejae-swaps-sequins-for-velvet-for-her-christmas-in-new-york-show/",
+    "image": "https://www.redcarpet-fashionawards.com/wp-content/uploads/2026/12/ejae-maison-margiela-velvet-dress-bowery-ballroom-new-york-682x1024.jpg",
+    "credit": "Maison Margiela / RCFA",
+    "context": "演出造型用了酒红色天鹅绒裙和紫色 Link 包。品牌官网有同色材质的小号版，报道未说明上身尺寸。",
+    "products": [
+      {
+        "brand": "Maison Margiela",
+        "title": "Link Small 紫色天鹅绒包 · SB2ZH0004P9244T5145",
+        "price": 3150,
+        "store": "Maison Margiela 美国官网",
+        "url": "https://www.maisonmargiela.com/en-us/link-small-SB2ZH0004P9244T5145.html",
+        "kind": "version",
+        "asOf": "2026-12-18"
+      }
+    ],
+    "query": "Maison Margiela Link Purple Velvet"
+  },
+  {
+    "person": "Rihanna",
+    "date": "2026-12-17",
+    "kind": "街拍拆解",
+    "source": "W Magazine",
+    "url": "https://www.wmagazine.com/fashion/rihanna-highlighter-yellow-fendi-baguette",
+    "image": "https://imgix.bustle.com/uploads/image/2026/12/17/08e6b249/bgus_3762790_001.jpg?w=1200&fit=max",
+    "credit": "ShotbyNYP / BACKGRID · W Magazine",
+    "context": "短牛仔夹克配荧光黄 Balenciaga 墨镜和亮片 Fendi Baguette。下方对照同系列亮片包，需核对颜色、尺寸和货号。",
+    "brands": [
+      "Fendi",
+      "Balenciaga"
+    ],
+    "query": "Fendi sequin baguette",
+    "modelKey": "baguette"
+  },
+  {
+    "person": "Anya Taylor-Joy",
+    "date": "2026-12-16",
+    "kind": "街拍拆解",
+    "source": "W Magazine",
+    "url": "https://www.wmagazine.com/fashion/anya-taylor-joy-shearling-coat-dune-part-3",
+    "image": "https://imgix.bustle.com/uploads/getty/2026/12/16/d251dbbd/new-york-new-york.jpg?w=1200&fit=max",
+    "credit": "Raymond Hall / GC Images · W Magazine",
+    "context": "报道直链 Golden 色 Veruschka。长款羊剪绒对肩宽和衣长要求高，下单前先确认实测和退换条件。",
+    "query": "Nour Hammour Veruschka Golden",
+    "products": [
+      {
+        "brand": "Nour Hammour",
+        "title": "Veruschka 羊剪绒大衣 · Golden",
+        "price": 3895,
+        "store": "FWRD",
+        "url": "https://www.fwrd.com/product-nour-hammour-veruschka-coat-in-golden/NHAM-WO223/",
+        "kind": "source",
+        "asOf": "2026-12-18"
+      },
+      {
+        "brand": "Nour Hammour",
+        "title": "Veruschka · Golden 官方商品页",
+        "url": "https://nour-hammour.com/products/veruschka-golden",
+        "store": "Nour Hammour 官网",
+        "kind": "source"
+      }
+    ]
+  },
+  {
+    "person": "Rihanna",
+    "date": "2026-12-15",
+    "kind": "街拍拆解",
+    "source": "W Magazine",
+    "url": "https://www.wmagazine.com/fashion/rihanna-phoebe-philo-jacket-sweatpants-shopping",
+    "image": "https://imgix.bustle.com/uploads/image/2026/12/15/2d10d75e/bgus_3761283_004.jpg?w=1200&fit=max",
+    "credit": "ShotbyNYP / BACKGRID · W Magazine",
+    "context": "报道提到 Phoebe Philo 外套和 Louis Vuitton Speedy 包。Speedy 有多种尺寸和材质，先看版本再比较价格。",
+    "brands": [
+      "Louis Vuitton",
+      "Phoebe Philo"
+    ],
+    "query": "Louis Vuitton Speedy",
+    "modelKey": "speedy"
+  }
+]

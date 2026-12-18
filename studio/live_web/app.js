@@ -43,6 +43,7 @@ function compare(i){
   return `<details class="compare" ${comparing===i.id?"open":""}><summary>跨平台查同类</summary>
     <p>${esc(i.brand)} · ${esc(i.category)} · 搜索结果需核对版本、币种与运费，不计入预测。</p>
     ${Shops.offers(i)}
+    <a href="https://www.goofish.com/search?q=${query(en)}" target="_blank" rel="noopener noreferrer">闲鱼搜同类 ↗</a>
     <a href="${ebay}" target="_blank" rel="noopener noreferrer">eBay 在售 ↗</a>
     <a href="${ebay}&amp;LH_Sold=1&amp;LH_Complete=1" target="_blank" rel="noopener noreferrer">eBay 已售筛选 ↗</a>
     <a href="${rakuten}" target="_blank" rel="noopener noreferrer">乐天日本中古 ↗</a>
@@ -131,12 +132,12 @@ function masthead(title){
 function nav(){
   return `<div class="modes">${[['market','选品'],['shops','跨站选品'],['visual','以图找款'],['looks','名人上身'],['press','潮流资讯']].map(([v,t])=>`<button class="${mode===v?'selected':''}" data-mode="${v}">${t}</button>`).join('')}</div>`;
 }
-function lookImage(r){
+function lookImage(r,index){
   if(mode!=='looks'||!r.image)return '';
   return `<figure>
-    <button class="look-photo" aria-expanded="false" aria-label="展开完整照片 · ${esc(r.alt)}">
-      <img alt="${esc(r.alt)}" src="${esc(r.image)}" referrerpolicy="no-referrer" decoding="async">
-      <span aria-hidden="true">＋ 放大</span>
+    <button class="look-photo" aria-expanded="false" aria-label="查看完整照片和购买建议 · ${esc(r.alt)}">
+      <img loading="${index<4?'eager':'lazy'}" alt="${esc(r.alt)}" src="${esc(r.image)}" referrerpolicy="no-referrer" decoding="async">
+      <span aria-hidden="true">＋ 看单品</span>
     </button>
     <figcaption><a href="${esc(r.imageSource||r.url)}" target="_blank" rel="noopener noreferrer">${esc(r.credit)}</a>
       <a class="original" href="${esc(r.image)}" target="_blank" rel="noopener noreferrer">原图 ↗</a></figcaption>
@@ -154,13 +155,20 @@ function toggleLook(btn){
     const button=item.querySelector('.look-photo');
     item.classList.toggle('expanded',open);
     item.style.gridRow=open?String(row):'';
+    const template=item.querySelector('template');
+    if(open){
+      template.after(template.content.cloneNode(true));
+      Shops.setup(item.querySelector('.deal-panel'));
+    }
+    else item.querySelector('.deal-panel')?.remove();
+    if(!button)return;
     button.setAttribute('aria-expanded',String(open));
-    button.setAttribute('aria-label',(open?'收起照片':'展开完整照片')+' · '+button.querySelector('img').alt);
-    button.querySelector('span').textContent=open?'－ 收起':'＋ 放大';
+    button.setAttribute('aria-label',(open?'收起照片':'查看完整照片和购买建议')+' · '+button.querySelector('img').alt);
+    button.querySelector('span').textContent=open?'－ 收起':'＋ 看单品';
   }
   if(previous)setView(previous,false);
   if(expanded)setView(card,true);
-  card.scrollIntoView({block:'nearest'});
+  card.scrollIntoView({block:'start'});
 }
 function article(r){
   const matches=feed.cards.filter(i=>r.brands.includes(i.brand));
@@ -168,7 +176,7 @@ function article(r){
   const all=matches[0]?.brand;
   const lookup=same.length?same[0].brand:all;
   const action=lookup?`<button data-match="${esc(lookup)}" data-cat="${same.length?esc(r.category):''}">看 ${esc(lookup)} ${same.length?esc(r.category):'其他款'} · ${same.length||matches.length} →</button>`:'';
-  return `<article class="story${mode==='looks'?' look':''}">${lookImage(r)}
+  return `<article class="story">
     <div class="brand">${esc(r.kind)} ${r.brands.length?' · '+esc(r.brands.join(' / ')):''}</div>
     <h2><a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${esc(r.title)} ↗</a></h2>
     <small>${esc(r.source)} · ${esc(r.date)}${r.channel?.startsWith('GNews')?' · GNews':r.channel?.startsWith('RSSHub')?' · RSSHub':''}</small>
@@ -176,8 +184,8 @@ function article(r){
     <div class="buttons">${action}<a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">读原文 ↗</a></div></article>`;
 }
 function stories(){
-  const looks=mode==='looks', info=feed.press, all=looks?feed.looks:(info.news||[]);
-  const reports=looks?[]:(feed.marketReports||[]);
+  const info=feed.press,all=info.news||[];
+  const reports=feed.marketReports||[];
   const available=[...new Set([...all,...reports].flatMap(i=>i.brands))];
   const types=[...new Set(all.map(i=>i.kind))];
   const recent=all.filter(i=>since(i.date,24*7));
@@ -188,20 +196,20 @@ function stories(){
   const times=Object.entries(info.times||{});
   const tags=feed.brands.map(b=>[b,recent.filter(i=>i.brands.includes(b)).length]).filter(r=>r[1]).sort((a,b)=>b[1]-a[1]);
   const dateInfo=times.length?date(times.map(x=>x[1]).sort().at(-1)):'暂无';
-  app.innerHTML=`<header>${masthead(looks?'名人上身':'潮流资讯')}${nav()}</header>
-    <div class="context">${looks?'点击照片展开完整构图，点「原图」查看媒体原尺寸。关联挂牌仅供对比，未经同款核验。':'近 30 天新闻 · 平台报告另列 · 标题自动分类，提及品牌不代表本人穿过，也不参与价格预测'}</div>
-    ${looks?'':`<details class="sources"><summary>订阅来源与状态 · 最近读取 ${dateInfo} 北京时间 ${info.failed?.length?' · 部分延迟':''}</summary>
+  app.innerHTML=`<header>${masthead('潮流资讯')}${nav()}</header>
+    <div class="context">近 30 天新闻 · 平台报告另列 · 标题自动分类，提及品牌不代表本人穿过，也不参与价格预测</div>
+    <details class="sources"><summary>订阅来源与状态 · 最近读取 ${dateInfo} 北京时间 ${info.failed?.length?' · 部分延迟':''}</summary>
       ${times.map(([name,t])=>`<p>${esc(name)} · ${date(t)}${info.fallback?.includes(name)?' · 使用 Google News RSS 备用源':''}</p>`).join('')}
-      ${info.failed?.length?'更新失败 · '+esc(info.failed.join(' / ')):''}</details>`}
-    ${!looks&&tags.length?`<div class="mentions"><small>近 7 天样本标题提及</small>${tags.map(([b,n])=>`<button data-topic="${esc(b)}">${esc(b)} <b>${n}</b></button>`).join('')}</div>`:''}
-    <div class="toolbar"><b>${list.length} 条${looks?'造型记录':'资讯'}</b>${lookCategory?`<button data-reset>清除筛选 · ${esc(lookCategory)} ×</button>`:''}<div class="selectors">
+      ${info.failed?.length?'更新失败 · '+esc(info.failed.join(' / ')):''}</details>
+    ${tags.length?`<div class="mentions"><small>近 7 天样本标题提及</small>${tags.map(([b,n])=>`<button data-topic="${esc(b)}">${esc(b)} <b>${n}</b></button>`).join('')}</div>`:''}
+    <div class="toolbar"><b>${list.length} 条资讯</b>${lookCategory?`<button data-reset>清除筛选 · ${esc(lookCategory)} ×</button>`:''}<div class="selectors">
       <select id="topic" aria-label="资讯品牌">${option('',brand,'全部品牌')}${available.map(v=>option(v,brand)).join('')}</select>
       <select id="kind" aria-label="资讯类型">${option('',newsType,'全部类型')}${types.map(v=>option(v,newsType)).join('')}</select>
       <form id="query"><input type="search" aria-label="搜索资讯" value="${esc(keyword)}" placeholder="搜索人物、来源或单品"><button>搜索</button></form>
     </div></div>
     ${featured.length?`<details class="reports" ${brand||keyword?'open':''}><summary>平台报告 · eBay 2026 秋冬 · ${featured.length} 条摘记</summary>
       <div class="grid stories">${featured.map(article).join('')}</div></details>`:''}
-    <div class="grid stories${looks?' looks-grid':''}">${list.slice(0,limit).map(article).join('')}</div>
+    <div class="grid stories">${list.slice(0,limit).map(article).join('')}</div>
     ${list.length>limit?'<button id="more">查看更多</button>':''}
     ${list.length||featured.length?'':'<div class="empty">没有匹配记录。<button data-reset>清空筛选</button></div>'}`;
 }
@@ -212,8 +220,10 @@ app.addEventListener('submit',e=>{
 });
 
 function render(){
+  if(mode==='looks')return Looks.page();
   if(mode==='shops'){
     app.innerHTML=Shops.page();
+    Shops.setup(app.querySelector('.shop-compare'));
     return;
   }
   const visual=mode==='visual';
@@ -288,6 +298,10 @@ function render(){
     <select aria-label="排序" id="sort">${[['',visual&&reference?'相似度优先':'推荐顺序'],['asc','挂价从低到高'],['desc','挂价从高到低']].map(([v,t])=>option(v,sort,t)).join('')}</select>
     </div></div>
     <div class="context">${visual?'相似度仅供对比，无法鉴定同款。':tab==='taste'?'视觉偏好优先，购买建议和近 7 天品牌报道略微影响排序。':''}Grailed · 美元挂价 · 细节标签按 Fashionpedia 匹配卖家标题，真伪未核实<span>${persistent?'留意与跳过仅保存在当前浏览器，影响同类排序。':'浏览器限制存储，偏好仅限本次访问。'}</span></div>
+    <details class="choice-help sources"><summary>留意和跳过怎么用？</summary>
+      <p>留意后在「已留意」查看，可设美元目标价。看板更新时，降价、到价、已售或暂未搜到会出现在「关注动态」。</p>
+      <p>跳过后从常规选品隐藏，在「已跳过」点「放回待看」可恢复。操作会调整同品牌同品类的排序。有图片特征的留意和跳过也会影响「猜你喜欢」。</p>
+      <p>偏好保存在当前浏览器，不跨设备同步。看板内提示，不会代你下单。</p></details>
     ${Fx.note(true)}
     <div class="grid">${group.slice(0,limit).map(card).join('')}</div>
     ${group.length>limit?`<button id="more">再看 ${Math.min(12,group.length-limit)} 件</button>`:''}
@@ -295,10 +309,15 @@ function render(){
 }
 app.addEventListener('click',e=>{
   const btn=e.target.closest('button');
-  if(!btn) return;
+  if(!btn){
+    const look=e.target.closest('.look');
+    if(look&&!e.target.closest('a,.deal-panel'))toggleLook(look);
+    return;
+  }
   const d=btn.dataset;
   if(btn.closest('form'))return;
-  if(btn.matches('.look-photo'))return toggleLook(btn);
+  if(btn.matches('.look-photo,[data-deal]'))return toggleLook(btn);
+  if(d.period){Looks.setPeriod(d.period);limit=12;return render();}
   if(d.offers){
     comparing=d.offers;
     const item=feed.cards.find(i=>i.id===d.offers);
@@ -310,7 +329,7 @@ app.addEventListener('click',e=>{
   if(d.mode==='shops'||d.shop){
     const item=feed.cards.find(i=>i.id===d.shop);
     resetPhoto();mode='shops';
-    Shops.open(item?.brand,item?.category);render();Shops.check();
+    Shops.open(item?.brand,item?.category,item);render();Shops.check();
     if(d.shop)app.scrollIntoView({block:'start'});
     return;
   }
@@ -324,13 +343,16 @@ app.addEventListener('click',e=>{
   }
   if(d.mode||d.coverage||d.looks||d.match){resetPhoto();attribute=sort='';}
   if(d.mode||'reset' in d){
+    Looks.setPeriod('recent');
     mode=d.mode||mode;brand=category=season=advice=newsType=keyword=lookCategory='';tab='picks';
   }
   if(d.coverage||d.looks){
+    if(d.looks)Looks.setPeriod('all');
     mode=d.looks?'looks':'press';brand=d.coverage||d.looks;
     lookCategory=d.type||'';newsType=keyword='';
   }
-  if(d.match){
+  if(d.match||'all' in d){
+    resetPhoto();attribute=sort='';
     mode='market';brand=d.match;category=d.cat;season=advice='';tab='all';
   }
   if(d.topic){brand=d.topic;newsType=keyword='';}
@@ -347,16 +369,19 @@ app.addEventListener('click',e=>{
   if(btn.id==='clear'){brand=category=season=advice=attribute='';tab='all';}
   limit=btn.id==='more'?limit+12:12;
   render();
+  if(d.match||'all' in d||d.looks||d.coverage)app.scrollIntoView({block:'start'});
 });
 app.addEventListener('input',e=>{
   const el=e.target;
+  if(el.matches('[data-xy]'))return Shops.adjust(el);
   if(el.matches('.target input')){
     el.nextElementSibling.innerHTML=el.validity.valid?Fx.approx(el.valueAsNumber):'';
   }
 });
 app.addEventListener('change',e=>{
   const el=e.target;
-  if(Shops.change(el,standalone))return;
+  if(el.matches('[data-compare]'))return Shops.choose(el);
+  if(el.matches('[data-xy]')||Shops.change(el,standalone))return;
   if(el.id==='photoFile')return findPhoto(el.files[0]);
   if(el.id==='attr')attribute=el.value;
   if(el.type==='number'){
@@ -374,7 +399,8 @@ app.addEventListener('change',e=>{
   limit=12;render();
 });
 app.addEventListener('keydown',e=>{
-  if(e.key==='Escape'&&e.target.matches('.look-photo[aria-expanded="true"]'))toggleLook(e.target);
+  const expanded=e.target.closest('.look.expanded');
+  if(e.key==='Escape'&&expanded)toggleLook(expanded);
 });
 app.addEventListener('error',e=>{
   if(e.target.tagName!=='IMG')return;
@@ -408,8 +434,9 @@ window.addEventListener('message',e=>{
 });
 const standalone=window.parent===window;
 if(standalone){
-  app.innerHTML=Shops.page(true);
-  Fx.fallback().then(updated=>{if(updated)app.innerHTML=Shops.page(true);});
+  const preview=()=>{app.innerHTML=Shops.page(true);Shops.setup(app.querySelector('.shop-compare'));};
+  preview();
+  Fx.fallback().then(updated=>{if(updated)preview();});
 }else{
   new ResizeObserver(()=>send('setFrameHeight',{height:Math.max(380,Math.ceil(app.getBoundingClientRect().height)+4)})).observe(app);
   send('componentReady',{apiVersion:1});

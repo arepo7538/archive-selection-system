@@ -12,7 +12,9 @@
     "url": "https://www.vogue.fr/vogue-hommes/mode/articles/le-bomber-riot-de-raf-simons-automne-hiver-2001-vendu-47-000-dollars-kanye-west-kim-kardashian/69535",
     "image": "https://media.vogue.fr/photos/5c2f41d7b2652c42a3a87e87/2:3/w_2560%2Cc_limit/riot_raf_simons_5414.jpeg",
     "credit": "Getty Images / Vogue France",
-    "alt": "Kanye West 穿迷彩贴布飞行夹克，内搭灰色连帽衫"
+    "alt": "Kanye West 穿迷彩贴布飞行夹克，内搭灰色连帽衫",
+    "modelKey": "riot",
+    "query": "Raf Simons AW01 Riot camo bomber"
   },
   {
     "title": "Justin Bieber 的 Balenciaga 皮夹克和 City 包",
@@ -27,7 +29,9 @@
     "url": "https://www.gq.com/story/justin-bieber-balenciaga-campaign",
     "image": "https://media.gq.com/photos/60ff09ad6f17434d00c32aef/16:9/w_2560%2Cc_limit/Large-LOOK9_DAY_002_20210622_0137_V04_EXT_2200x1100.jpeg",
     "credit": "Katy Grannan / Balenciaga · GQ",
-    "alt": "Justin Bieber 穿黑色皮夹克、宽松运动裤，手提黑色 City 包"
+    "alt": "Justin Bieber 穿黑色皮夹克、宽松运动裤，手提黑色 City 包",
+    "modelKey": "city",
+    "query": "Balenciaga Classic City black"
   },
   {
     "title": "Frank Ocean 在 Met Gala 上的黑色 Prada 套头夹克",
@@ -42,7 +46,9 @@
     "url": "https://www.highsnobiety.com/p/frank-ocean-met-gala-prada-jacket-buy/",
     "image": "https://www.highsnobiety.com/static-assets/dato/1663278215-frank-ocean-met-gala-prada-jacket-buy-01.jpg",
     "credit": "Dia Dipasupil / Getty Images · Highsnobiety",
-    "alt": "Frank Ocean 在 Met Gala 穿黑色 Prada 套头夹克，手持相机"
+    "alt": "Frank Ocean 在 Met Gala 穿黑色 Prada 套头夹克，手持相机",
+    "modelKey": "prada",
+    "query": "Prada black nylon anorak"
   },
   {
     "title": "Kim Kardashian 与 Raf Simons AW01 迷彩 Bomber",
@@ -58,7 +64,9 @@
     "image": "https://www.yournextshoes.com/wp-content/uploads/2016/05/Kim-Kardashian-leaving-Epione-skin-clinic.jpg",
     "credit": "Your Next Shoes",
     "alt": "Kim Kardashian 穿迷彩飞行夹克、棕色长裙和系带靴",
-    "imageSource": "https://www.yournextshoes.com/kim-kardashian-khaki-boots-bodycon/"
+    "imageSource": "https://www.yournextshoes.com/kim-kardashian-khaki-boots-bodycon/",
+    "modelKey": "riot",
+    "query": "Raf Simons AW01 Riot camo bomber"
   },
   {
     "title": "A$AP Rocky 在《RAF》MV 中穿的蓝色宽松毛衣",
@@ -74,7 +82,9 @@
     "image": "https://media.pitchfork.com/photos/597620b4159a7073ca7882a2/2:1/w_2560%2Cc_limit/asaprafvid17.jpg",
     "credit": "《RAF》MV / Pitchfork",
     "alt": "A$AP Rocky 在浅色背景前展示蓝色宽松长袖毛衣",
-    "imageSource": "https://pitchfork.com/news/watch-asap-mobs-new-raf-video/"
+    "imageSource": "https://pitchfork.com/news/watch-asap-mobs-new-raf-video/",
+    "modelKey": "waves",
+    "query": "Raf Simons AW04 Waves blue sweater"
   },
   {
     "title": "Kanye West 早期穿过的 Vetements 卫衣",
@@ -89,7 +99,9 @@
     "url": "https://www.gq.com/story/kanye-west-vetements",
     "image": "https://media.gq.com/photos/5c93a828a073ed4fe0866b4c/master/w_1600%2Cc_limit/GettyImages-465290958.jpg",
     "credit": "Getty Images / GQ",
-    "alt": "Kanye West 身穿有金属风字标的黑色卫衣与深色大衣"
+    "alt": "Kanye West 身穿有金属风字标的黑色卫衣与深色大衣",
+    "modelKey": "metal",
+    "query": "Vetements metal hoodie"
   },
   {
     "title": "A$AP Rocky 在《LSD》MV 里如何搭配 Raf Simons 牛仔裤",
@@ -105,7 +117,9 @@
     "image": "https://images.iflyer.tv/w_1310/1_3ghonf1mhvwxe5mvrr8nj.jpg",
     "credit": "《L$D》MV / iFLYER",
     "alt": "A$AP Rocky 在东京霓虹灯下穿短夹克和深色长裤",
-    "imageSource": "https://iflyer.tv/article/2015/05/20/asaprocky005/"
+    "imageSource": "https://iflyer.tv/article/2015/05/20/asaprocky005/",
+    "modelKey": "jeans",
+    "query": "Raf Simons jeans"
   },
   {
     "title": "A$AP Rocky 的 Raf Simons「I Love NY」针织衫",
@@ -120,6 +134,8 @@
     "url": "https://www.gq.com/story/raf-simons-i-heart-ny-sweater-most-hyped-menswear-piece",
     "image": "https://media.gq.com/photos/59a448ff60e09b56c7870347/16:9/w_1280,c_limit/download.jpg",
     "credit": "GQ",
-    "alt": "A$AP Rocky 穿黑色红心纽约图案针织衫"
+    "alt": "A$AP Rocky 穿黑色红心纽约图案针织衫",
+    "modelKey": "ny",
+    "query": "Raf Simons I love NY sweater"
   }
 ]

@@ -4,11 +4,15 @@
 
 「名人上身」只收录能点开出处的造型。卡片从媒体原站载入照片，点「原图」查看未裁切的媒体版本，点署名查看照片来源。造型报道与图片来自不同刊物时分别给出链接。早期 MV 画质受公开剧照分辨率限制。例如 [The Fashion Law 对《RAF》的服装梳理](https://www.thefashionlaw.com/the-raf-simons-archive-takes-center-stage-in-new-aap-video/) 将 A$AP Rocky 的宽松蓝色针织归为 Raf Simons AW04。看板可以据此筛出同品牌针织；挂牌还要逐一核对季节、颜色、织纹和版本。另一个边界例子是 [Frank Ocean 的 Met Gala 外套](https://www.highsnobiety.com/p/frank-ocean-met-gala-prada-jacket-buy/)，来源指向 Prada，不能因为设计师履历把它记进 Raf Simons 同名主线。
 
+[造型采集器](../studio/outfits.py) 每 6 小时检查 [WHAT’S ON THE STAR](https://whatsonthestar.com/) 最新造型和 [Vogue 穿搭专栏](https://www.vogue.com/article/best-celebrity-outfits)。前者根据造型页标注列出商品，部分商品需在详情页继续点击购买。后者的编辑搭配清单统一标为相似款，使用专栏日期。重复图片保留最早收录的来源日期。两路各保留最多 42 张近期照片的公开链接和产品元数据。另有[近期人工核对](../studio/look_edits.json)和经典档案。只有近 90 天的日期可进入近期列表。采集失败保留上次成功的时间和数据。
+
+[关联挂牌](../studio/look_market.py) 约每小时检查一次，按卖家品牌、款名和排除词筛选，列出至多四条候选。标题相符也需核对版本。对可比较的系列，近两年匹配的去重成交至少五笔才展示中位数。只有较具体的款式且成交绝对中位差不超过中位数的 35% 才根据最低候选与中位数的差额给出议价或考虑购买的建议。这个参考和选品页的同类预测分开计算。
+
 「潮流资讯」侧重发现。标题提到品牌只说明存在报道，搜索引擎可能重复收录，联名和副线也可能混入。7 天提及数为看板订阅样本中的去重标题数，受语言、查询词与更新频率影响。近 30 天最多保留 300 条。穿搭线索与品牌销量、明星偏好、未来涨幅分开判断。来源和选择逻辑见 [press.py](../studio/press.py)，人工核对的档案见 [style_sources.json](../studio/style_sources.json)。
 
 ## 在 Grailed 之外找货和比价
 
-[跨站选品](https://archive-selection-system-2qhfvjhxgpcsauqfsqkzbm.streamlit.app/?view=shops) 单独标出参考记录的收录日期和接口查询时间。两站可分别启用，详见[账号申请与接入指南](marketplace-setup.md)。
+[跨站选品](https://archive-selection-system-2qhfvjhxgpcsauqfsqkzbm.streamlit.app/?view=shops) 单独标出参考记录的收录日期和接口查询时间。Grailed 沿用选品页的采集结果。闲鱼走公开搜索外链，价格由查阅者在当前页面填写，只对选中单品计算差额，避免混用不同款式。eBay 与日本乐天可分别启用，详见[账号申请与接入指南](marketplace-setup.md)。
 
 - **日本中古店** 可以从 [乐天的 Raf Simons 二手针织检索](https://search.rakuten.co.jp/search/mall/raf%2Bsimons/502534/?used=1) 对比 2nd STREET、RAGTAG 等店铺的报价。商品卡用日语品类词搜索，需自行核对年代和状态。[Rakuten Web Service Ruby SDK](https://github.com/rakuten-ws/rws-ruby-sdk) 提供检索样例。项目直接从 Python 调用 REST 查询。启用前按 [乐天商品搜索接口文档](https://webservice.rakuten.co.jp/documentation/ichiba-item-search) 配置应用 ID 和访问密钥，项目使用 2026-07-01 版。接口不涵盖 C2C 拍卖，缺货也不能算成交。
 - **eBay** 商品卡提供在售和已售筛选外链。议价成交的实际金额可能无法从结果页核实。[eBay 的 Python OAuth 客户端](https://github.com/eBay/ebay-oauth-python-client) 可用于获取访问令牌，[Browse API](https://developer.ebay.com/develop/api/buy/browse_api) 可检索商品。看板支持 OAuth 客户端凭据授权和美国站二手一口价搜索。正式站需获 Browse API 生产访问权限。

@@ -54,6 +54,10 @@ const Fx=(()=>{
     return `<span class="fx-note"><a href="${source}" target="_blank" rel="noopener noreferrer">欧洲央行 · ${rates.date} ↗</a>
       <span>人民币估算</span><span>US$1 ≈ ¥${usd}</span>${both?`<span>JP¥100 ≈ ¥${jpy}</span>`:''}</span>`;
   }
-  return {select,fallback,price,approx,note};
+  function toYuan(value,unit){
+    if(!rates||!['USD','JPY'].includes(unit)||!Number.isFinite(value))return null;
+    return Math.round(value*rates.CNY/rates[unit]);
+  }
+  return {select,fallback,price,approx,note,toYuan};
 })();
 if(typeof module!=='undefined')module.exports=Fx;
