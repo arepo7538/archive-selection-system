@@ -65,12 +65,20 @@ const Shops=(()=>{
     return yuan==null?'':`<span class="xy-diff" data-cny="${yuan}" data-phrase="${esc(phrase)}" data-from="${esc(provider)}"></span>`;
   }
   const searchURL=phrase=>'https://www.goofish.com/search?q='+encodeURIComponent(phrase);
+  function automatic(phrase='',yuan=null,from='Grailed'){
+    return `<div class="xy-auto" data-source="${esc(from)}" data-title="${esc(phrase)}" data-yuan="${yuan??''}">
+      <button type="button" data-xy-fetch>闲鱼找同款</button>
+      <div class="xy-results" aria-live="polite"></div></div>`;
+  }
+  function install(){
+    return `<a class="xy-install" href="https://github.com/arepo7538/archive-selection-system/blob/main/docs/xianyu.md" target="_blank" rel="noopener noreferrer">在 Chrome 启用自动比价 ↗</a>`;
+  }
   function xianyu(phrase){
     return `<div class="xy">
       <div><a href="${searchURL(phrase)}" rel="noopener noreferrer" target="_blank">闲鱼搜「${esc(phrase)}」 ↗</a>
-      <small>手动比价 · 可能需要登录。请核对同款、尺码和成色，填价仅本页使用。</small>
+      <small>选择一件商品，核对款号、尺码和成色。${install()}</small>
       <select aria-label="选择与闲鱼比价的单品" data-compare hidden></select></div>
-      <label hidden>闲鱼 ¥ <input type="number" min="0.01" step="0.01" inputmode="decimal" autocomplete="off" placeholder="输入人民币" data-xy><output></output></label></div>`;
+      <label hidden>手动比价 ¥ <input type="number" min="0.01" step="0.01" inputmode="decimal" autocomplete="off" placeholder="输入人民币" data-xy><output></output></label>${automatic()}</div>`;
   }
   function setup(scope){
     if(!scope)return;
@@ -88,6 +96,10 @@ const Shops=(()=>{
   function choose(select){
     const scope=select.closest('.deal-panel,.shop-compare');
     const line=scope.querySelectorAll('.xy-diff')[select.selectedIndex];
+    const auto=scope.querySelector('.xy-auto');
+    Object.assign(auto.dataset,{title:line.dataset.phrase,source:line.dataset.from,yuan:line.dataset.cny});
+    auto.querySelector('.xy-results').replaceChildren();
+    auto.querySelector('[data-xy-fetch]').textContent='闲鱼找同款';
     const a=scope.querySelector('.xy a');
     a.href=searchURL(line.dataset.phrase);
     a.textContent=`闲鱼搜「${line.dataset.phrase}」 ↗`;
@@ -206,5 +218,5 @@ const Shops=(()=>{
     return `<div class="quotes">${Object.entries(data.groups||{}).map(([key,g])=>`<p>${names[key]}${g.sandbox?' 沙盒测试':''} · ${g.state==='ok'?date(g.time):problems[g.state]}</p>
       ${g.items.map(r=>`<a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${price(r)} · ${esc(r.title)} ↗</a>`).join('')}${stamp(key)}`).join('')}</div>${ask+link}`;
   }
-  return {delta,xianyu,setup,choose,adjust,page,teaser,open,check,request,receive,change,offers,lookup:()=>request(shopBrand,shopType)};
+  return {automatic,install,phraseFor,delta,xianyu,setup,choose,adjust,page,teaser,open,check,request,receive,change,offers,lookup:()=>request(shopBrand,shopType)};
 })();

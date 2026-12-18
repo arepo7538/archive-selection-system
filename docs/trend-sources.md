@@ -12,7 +12,7 @@
 
 ## 在 Grailed 之外找货和比价
 
-[跨站选品](https://archive-selection-system-2qhfvjhxgpcsauqfsqkzbm.streamlit.app/?view=shops) 单独标出参考记录的收录日期和接口查询时间。Grailed 沿用选品页的采集结果。闲鱼走公开搜索外链，价格由查阅者在当前页面填写，只对选中单品计算差额，避免混用不同款式。eBay 与日本乐天可分别启用，详见[账号申请与接入指南](marketplace-setup.md)。
+[跨站选品](https://archive-selection-system-2qhfvjhxgpcsauqfsqkzbm.streamlit.app/?view=shops) 单独标出参考记录的收录日期和接口查询时间。Grailed 沿用选品页的采集结果。闲鱼支持[本机 Chrome 扩展](xianyu.md)按需读取可见商品卡并对比单件人民币价格，未安装时可手动填价。eBay 与日本乐天可分别启用，详见[账号申请与接入指南](marketplace-setup.md)。
 
 - **日本中古店** 可以从 [乐天的 Raf Simons 二手针织检索](https://search.rakuten.co.jp/search/mall/raf%2Bsimons/502534/?used=1) 对比 2nd STREET、RAGTAG 等店铺的报价。商品卡用日语品类词搜索，需自行核对年代和状态。[Rakuten Web Service Ruby SDK](https://github.com/rakuten-ws/rws-ruby-sdk) 提供检索样例。项目直接从 Python 调用 REST 查询。启用前按 [乐天商品搜索接口文档](https://webservice.rakuten.co.jp/documentation/ichiba-item-search) 配置应用 ID 和访问密钥，项目使用 2026-07-01 版。接口不涵盖 C2C 拍卖，缺货也不能算成交。
 - **eBay** 商品卡提供在售和已售筛选外链。议价成交的实际金额可能无法从结果页核实。[eBay 的 Python OAuth 客户端](https://github.com/eBay/ebay-oauth-python-client) 可用于获取访问令牌，[Browse API](https://developer.ebay.com/develop/api/buy/browse_api) 可检索商品。看板支持 OAuth 客户端凭据授权和美国站二手一口价搜索。正式站需获 Browse API 生产访问权限。

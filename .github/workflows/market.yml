@@ -16,6 +16,7 @@ on:
       - "tests/test_public_feed.py"
       - "tests/visual.test.mjs"
       - "tests/fx.test.mjs"
+      - "tests/xianyu.test.mjs"
 permissions:
   contents: write
 concurrency:
@@ -47,7 +48,8 @@ jobs:
           node --check studio/live_web/app.js
           node --check studio/live_web/shops.js
           node --check studio/live_web/looks.js
-          node --test tests/visual.test.mjs tests/fx.test.mjs
+          for file in studio/xianyu_extension/*.js; do node --check "$file"; done
+          node --test tests/visual.test.mjs tests/fx.test.mjs tests/xianyu.test.mjs
       - name: Refresh public prices and preserve the last successful feeds
         shell: bash
         env:

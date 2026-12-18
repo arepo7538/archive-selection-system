@@ -122,6 +122,7 @@ function card(i){
     ${matches.length?`<button data-looks="${esc(i.brand)}" data-type="${esc(i.category)}">同类造型 · ${matches.length} →</button>`:''}
     ${hasCoverage?`<button data-coverage="${esc(i.brand)}">品牌资讯 →</button>`:''}
     </div>
+    ${skip?'':Shops.automatic(Shops.phraseFor(i),Fx.toYuan(i.amount,'USD'))}
     <div class="buttons"><button data-vote="${kept?'new':'keep'}">${kept?'取消留意':'♡ 留意'}</button><button data-vote="${skip?'new':'skip'}">${skip?'放回待看':'跳过'}</button></div>
     ${kept?`<label class="target">目标价 USD <input type="number" min="1" step="1" placeholder="未设定" value="${esc(c.target||'')}"><output>${Fx.approx(c.target)}</output></label>`:''}</article>`;
 }
@@ -303,11 +304,14 @@ function render(){
       <p>跳过后从常规选品隐藏，在「已跳过」点「放回待看」可恢复。操作会调整同品牌同品类的排序。有图片特征的留意和跳过也会影响「猜你喜欢」。</p>
       <p>偏好保存在当前浏览器，不跨设备同步。看板内提示，不会代你下单。</p></details>
     ${Fx.note(true)}
+    ${!visual&&tab==='keep'&&group.length?`<div class="xy-batch">
+      ${Shops.install()}<button data-xy-batch>批量查闲鱼 · 最多 5 件</button><small aria-live="polite"></small></div>`:''}
     <div class="grid">${group.slice(0,limit).map(card).join('')}</div>
     ${group.length>limit?`<button id="more">再看 ${Math.min(12,group.length-limit)} 件</button>`:''}
     ${group.length?'':'<div class="empty">暂时没有符合条件的记录。<button id="clear">查看全部挂牌</button></div>'}`;
 }
 app.addEventListener('click',e=>{
+  if(e.target.closest('.xy-auto,.xy-batch'))return;
   const btn=e.target.closest('button');
   if(!btn){
     const look=e.target.closest('.look');

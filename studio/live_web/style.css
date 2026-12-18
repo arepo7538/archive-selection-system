@@ -334,3 +334,13 @@ section{background:#f7f8f5;border-color:#e6e9e1}
 .xy label{flex-wrap:wrap}
 .xy output{font-size:13px;color:#80511a;font-weight:600}
 .xy output:empty{display:none}
+
+/* The extension enables these controls in the current browser only. */
+.xy-auto,.xy-batch [data-xy-batch],html[data-archive-xy] .xy-install{display:none}
+.xy-batch{margin-bottom:15px}
+.xy-install{color:var(--blue);text-decoration:underline;text-underline-offset:3px;font-size:12px}
+.xy>div.xy-auto{flex-basis:100%}
+.xy small a.xy-install{display:inline}
+html[data-archive-xy] .xy small a.xy-install{display:none}
+html[data-archive-xy] .xy-auto:not([data-yuan=""]){display:block}
+html[data-archive-xy] [data-xy-batch]{display:inline-block;margin-right:10px}
