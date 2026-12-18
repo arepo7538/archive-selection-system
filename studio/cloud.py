@@ -20,7 +20,8 @@ def revision():
     # Invalidate cached boards on a release even if marketplace timestamps didn't change.
     files = ('public_feed.py', 'market.py', 'pricing.py', 'editorial.json',
              'style_sources.json', 'market_reports.json', 'live_web/app.js',
-             'attributes.py', 'vision.py', 'initial/vision.json', 'live_web/visual.js')
+             'attributes.py', 'vision.py', 'initial/vision.json', 'live_web/visual.js',
+             'shops.py', 'live_web/shops.js')
     return tuple((HERE/name).stat().st_mtime_ns for name in files)
 
 
@@ -40,25 +41,59 @@ def backup(release):
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
-def token():
+def token(ebay_host):
     return shops.ebay_token(os.environ)
 
 
-@st.cache_data(ttl=900, max_entries=80, show_spinner=False)
-def quotes(brand, category, providers):
-    rows = shops.search(brand,category,os.environ,token)
-    return dict(brand=brand,category=category,rows=rows,time=datetime.now(timezone.utc).isoformat())
+@st.cache_data(ttl=900, max_entries=140, show_spinner=False)
+def quotes(provider, brand, category, ebay_host):
+    result = shops.lookup(provider,brand,category,os.environ,lambda: token(ebay_host))
+    if result['state'] not in ('ok','empty'):
+        if result['state']=='auth' and provider=='eBay':
+            token.clear()
+        raise shops.ProviderError(result['state'])
+    return dict(result,time=datetime.now(timezone.utc).isoformat())
+
+
+def requested(request, previous):
+    if not isinstance(request,dict):
+        return None
+    nonce = request.get('nonce')
+    if type(nonce) is not int or nonce<=previous:
+        return None
+    brand, category = request.get('brand'),request.get('category')
+    if shops.valid_query(brand,category):
+        return nonce, brand, category
+
+
+def query_shops(providers,brand,category,nonce):
+    groups = {}
+    checked = datetime.now(timezone.utc).isoformat()
+    host = shops.ebay_host(os.environ)
+    for provider in providers:
+        try:
+            groups[provider] = quotes(provider,brand,category,host)
+        except shops.ProviderError as exc:
+            groups[provider] = dict(state=str(exc),items=[])
+    # A shared quote may have been fetched earlier than this session's request.
+    checked = min(group.get('time',checked) for group in groups.values())
+    return dict(brand=brand,category=category,groups=groups,nonce=nonce,
+                checked=checked,ebay_host=host)
 
 
 @st.fragment(run_every='5m')
 def render():
     release = revision()
+    loading = st.empty()
+    if 'last_public_board' not in st.session_state:
+        loading.caption('ARCHIVE  /  正在读取选品与行情…')
     data = latest(release)
     if data:
         st.session_state['last_public_board'] = (release, data)
     cached = st.session_state.get('last_public_board')
     prior = cached[1] if isinstance(cached, tuple) and cached[0] == release else None
     shown = data or prior or backup(release)
+    loading.empty()
     newest = max(shown['sources'].values())
     old = datetime.now(timezone.utc) - datetime.fromisoformat(newest) > timedelta(minutes=95)
     if not data:
@@ -70,14 +105,18 @@ def render():
     else:
         status = ''
     providers = shops.configured(os.environ)
-    payload = dict(shown,providers=providers,quotes=st.session_state.get('shop_quotes') if providers else None)
+    last = st.session_state.get('shop_quotes') if providers else None
+    if last and (last.get('ebay_host') != shops.ebay_host(os.environ) or
+                 set(last['groups']) != set(providers) or
+                 datetime.now(timezone.utc)-datetime.fromisoformat(last['checked']) >= timedelta(minutes=15)):
+        last = None
+    payload = dict(shown,providers=providers,quotes=last)
     request = component(payload=json.dumps(payload, ensure_ascii=False, separators=(',', ':')), status=status,
                         view=st.query_params.get('view','market'), key='public_market_v1', default=None)
-    if providers and isinstance(request,dict) and request.get('nonce') != st.session_state.get('shop_nonce'):
-        # Only public listing IDs can trigger a server query. Never accept a free-form URL.
-        item = next((c for c in shown['cards'] if c['id']==request.get('listing')),None)
-        if item:
-            st.session_state['shop_nonce'] = request.get('nonce')
-            st.session_state['shop_quotes'] = quotes(item['brand'],item['category'],providers)
-            st.rerun()
+    query = requested(request,st.session_state.get('shop_nonce',0))
+    if providers and query:
+        nonce, brand, category = query
+        st.session_state['shop_nonce'] = nonce
+        st.session_state['shop_quotes'] = query_shops(providers,brand,category,nonce)
+        st.rerun()
     st.caption('行情计划每 30 分钟采集，调度可能延迟。页面每 5 分钟检查更新。Grailed 以美元计，外站按所示币种，运费和税费另计。')

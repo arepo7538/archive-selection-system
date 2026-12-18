@@ -11,7 +11,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 # ── 页面配置 ──────────────────────────────────────────────────────
 st.set_page_config(
-    page_title="Archive 选品台 · 行情与潮流资讯",
+    page_title="ARCHIVE · 个人选品与跨站比价",
     page_icon="A",
     layout="wide",
 )

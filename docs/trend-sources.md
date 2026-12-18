@@ -8,8 +8,10 @@
 
 ## 在 Grailed 之外找货和比价
 
-- **日本中古店** 可以从 [乐天的 Raf Simons 二手针织检索](https://search.rakuten.co.jp/search/mall/raf%2Bsimons/502534/?used=1) 对比 2nd STREET、RAGTAG 等店铺的报价。商品卡用日语品类词搜索，需自行核对年代和状态。[Rakuten Web Service Ruby SDK](https://github.com/rakuten-ws/rws-ruby-sdk) 提供检索样例。项目直接从 Python 调用 REST 查询。启用前按 [乐天商品搜索接口文档](https://webservice.rakuten.co.jp/documentation/ichiba-item-search-20260401) 配置应用 ID 和访问密钥，确认当前版本兼容性。接口不涵盖 C2C 拍卖，缺货也不能算成交。
-- **eBay** 商品卡提供在售和已售筛选外链。议价成交的实际金额可能无法从结果页核实。[eBay 的 Python OAuth 客户端](https://github.com/eBay/ebay-oauth-python-client) 可用于获取访问令牌，[Browse API](https://developer.ebay.com/develop/api/buy/browse_api) 可检索商品。已实现 OAuth 客户端凭据授权及在售搜索，配置成功后才会显示查询按钮。
+[跨站选品](https://archive-selection-system-2qhfvjhxgpcsauqfsqkzbm.streamlit.app/?view=shops) 单独标出参考记录的收录日期和接口查询时间。两站可分别启用，详见[账号申请与接入指南](marketplace-setup.md)。
+
+- **日本中古店** 可以从 [乐天的 Raf Simons 二手针织检索](https://search.rakuten.co.jp/search/mall/raf%2Bsimons/502534/?used=1) 对比 2nd STREET、RAGTAG 等店铺的报价。商品卡用日语品类词搜索，需自行核对年代和状态。[Rakuten Web Service Ruby SDK](https://github.com/rakuten-ws/rws-ruby-sdk) 提供检索样例。项目直接从 Python 调用 REST 查询。启用前按 [乐天商品搜索接口文档](https://webservice.rakuten.co.jp/documentation/ichiba-item-search) 配置应用 ID 和访问密钥，项目使用 2026-07-01 版。接口不涵盖 C2C 拍卖，缺货也不能算成交。
+- **eBay** 商品卡提供在售和已售筛选外链。议价成交的实际金额可能无法从结果页核实。[eBay 的 Python OAuth 客户端](https://github.com/eBay/ebay-oauth-python-client) 可用于获取访问令牌，[Browse API](https://developer.ebay.com/develop/api/buy/browse_api) 可检索商品。看板支持 OAuth 客户端凭据授权和美国站二手一口价搜索。正式站需获 Browse API 生产访问权限。
 - **趋势报告** [eBay Watchlist 2026 秋冬报告](https://pages.ebay.com/ebay-watchlist-trend-report/) 有两条和选品相关的线索。1997 年 Raf Simons 连帽飞行夹克的高价成交属于罕见个案。Demna 时期 Balenciaga 的全球挂牌量同比增加 204% 描述供给变化。两条均按报告期手工收录在 [market_reports.json](../studio/market_reports.json)，不参与近期标题计数或价格预测。
 
 ## 调研结论

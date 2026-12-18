@@ -145,6 +145,70 @@ class PluginTests(TestCase):
             self.assertIsNone(shops.quote('x',100,'USD','https://ebay.com.example.org/','ebay.com'))
             self.assertIsNone(shops.quote('x','nan','USD','https://ebay.com/','ebay.com'))
 
+    def test_partial_keys_and_untrusted_queries_make_no_request(self):
+        from studio import shops
+        env=dict(RAKUTEN_APP_ID='x', RAKUTEN_ACCESS_KEY=' ',EBAY_CLIENT_ID='client')
+        with patch.object(shops, 'request') as req:
+            self.assertFalse(shops.configured(env))
+            env['RAKUTEN_ACCESS_KEY']='test'
+            self.assertEqual(shops.configured(env),['Rakuten'])
+            for args in [('Rakuten',[],''),('Rakuten','Raf Simons','invalid'),
+                         ('eBay','Raf Simons',''),('unknown','Helmut Lang','')]:
+                self.assertEqual(shops.lookup(*args,env,None),dict(state='inactive',items=[]))
+            req.assert_not_called()
+
+    def test_rakuten_current_response_and_unavailable_listings(self):
+        from studio import shops
+        env=dict(RAKUTEN_APP_ID='app',RAKUTEN_ACCESS_KEY='private')
+        image='https://thumbnail.image.rakuten.co.jp/example.jpg'
+        item=dict(itemName='denim',itemPrice=22000,shopName='shop',availability=1,
+                  itemUrl='https://item.rakuten.co.jp/store/1/',mediumImageUrls=[dict(imageUrl=image)])
+        unavailable=dict(item,itemUrl='https://item.rakuten.co.jp/store/2/',availability=0)
+        with patch.object(shops,'request',return_value={'items':[item,item,unavailable,None]}) as req:
+            result=shops.lookup('Rakuten','Helmut Lang','牛仔夹克',env,None)
+        self.assertEqual(result['state'],'ok')
+        self.assertEqual(len(result['items']),1)
+        self.assertEqual(result['items'][0]['image'],image)
+        self.assertEqual(result['items'][0]['price'],22000)
+        self.assertTrue(req.call_args.args[1].endswith('/20260701'))
+        self.assertEqual(req.call_args.kwargs['headers']['accessKey'],'private')
+        self.assertEqual(req.call_args.kwargs['params']['keyword'],'Helmut Lang デニムジャケット 中古')
+        self.assertNotIn('private',json.dumps(result))
+        self.assertNotIn('accessKey',req.call_args.kwargs['params'])
+
+    def test_ebay_production_and_sandbox_separate_hosts(self):
+        from studio import shops
+        for mode,host in [('production','ebay.com'),('sandbox','sandbox.ebay.com')]:
+            env=dict(EBAY_CLIENT_ID='id',EBAY_CLIENT_SECRET='secret',EBAY_ENVIRONMENT=mode)
+            url='https://www.'+host+'/itm/1'
+            item=dict(title='hoodie',price=dict(value='500',currency='USD'),itemWebUrl=url,
+                      image=dict(imageUrl='https://i.ebayimg.com.evil.example/photo'))
+            with patch.object(shops,'request') as req:
+                req.side_effect=[dict(access_token='private'),{'itemSummaries':[item]}]
+                data=shops.lookup('eBay','Raf Simons','',env,lambda:shops.ebay_token(env))
+            for call in req.call_args_list:
+                self.assertTrue(call.args[1].startswith('https://api.'+host+'/'))
+            self.assertEqual(bool(data.get('sandbox')),mode=='sandbox')
+            self.assertEqual(data['items'][0]['image'],'')
+            self.assertEqual(req.call_args.kwargs['params']['q'],'Raf Simons')
+            self.assertNotIn('private',json.dumps(data))
+
+    def test_error_status_and_redaction_are_provider_specific(self):
+        from studio import shops
+        env={k:'hidden' for keys in shops.KEYS.values() for k in keys}
+        with patch.object(shops.requests,'request') as req:
+            for code,state in [(401,'auth'),(403,'permission'),(429,'limit'),(503,'offline')]:
+                req.return_value.status_code=code
+                req.return_value.text='hidden'
+                result=shops.lookup('eBay','Raf Simons','',env,lambda:'hidden')
+                self.assertEqual(result,dict(state=state,items=[]))
+                self.assertFalse(req.call_args.kwargs['allow_redirects'])
+            req.return_value.status_code=200
+            req.return_value.json.return_value={'items':[]}
+            self.assertEqual(shops.lookup('Rakuten','Raf Simons','',env,None)['state'],'empty')
+            req.side_effect=shops.requests.Timeout('authenticated URL contains hidden')
+            self.assertEqual(shops.lookup('Rakuten','Raf Simons','',env,None),dict(state='offline',items=[]))
+
     def test_rsshub_fallback_is_marked(self):
         with patch.object(press,'parse',return_value=[]),patch.object(press,'download',return_value=b'xml') as fallback:
             news,used=press.collect(press.HUB,NOW,lambda _: (_ for _ in ()).throw(TimeoutError()))

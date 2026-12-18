@@ -1,6 +1,6 @@
 # Archive Selection System
 
-[以图找款](https://archive-selection-system-2qhfvjhxgpcsauqfsqkzbm.streamlit.app/?view=visual) · [打开实时选品](https://archive-selection-system-2qhfvjhxgpcsauqfsqkzbm.streamlit.app/) · [查看名人上身](https://archive-selection-system-2qhfvjhxgpcsauqfsqkzbm.streamlit.app/?view=looks) · [浏览潮流资讯](https://archive-selection-system-2qhfvjhxgpcsauqfsqkzbm.streamlit.app/?view=press) · [查看采集运行记录](https://github.com/arepo7538/archive-selection-system/actions/workflows/market.yml)
+[跨站选品](https://archive-selection-system-2qhfvjhxgpcsauqfsqkzbm.streamlit.app/?view=shops) · [以图找款](https://archive-selection-system-2qhfvjhxgpcsauqfsqkzbm.streamlit.app/?view=visual) · [打开实时选品](https://archive-selection-system-2qhfvjhxgpcsauqfsqkzbm.streamlit.app/) · [查看名人上身](https://archive-selection-system-2qhfvjhxgpcsauqfsqkzbm.streamlit.app/?view=looks) · [浏览潮流资讯](https://archive-selection-system-2qhfvjhxgpcsauqfsqkzbm.streamlit.app/?view=press) · [查看采集运行记录](https://github.com/arepo7538/archive-selection-system/actions/workflows/market.yml)
 
 从一件喜欢的衣服出发，对照已售记录、穿搭报道和自己的目标价。首页覆盖 Helmut Lang、Raf Simons、Maison Margiela、Undercover、Balenciaga 和 Vetements。早期 Raf Simons 筛选以同名主线为主。品牌、成色、季节均为卖家线索，未经独立鉴定。
 
@@ -14,6 +14,7 @@
 
 ## 看板怎么用
 
+- **跨站选品** 并排看 eBay 美国站和日本乐天的图片、名称、尺码或店铺、原币挂价，点图卡直达原商品。可筛平台、品牌和品类。首期收录 7 件 Raf Simons、Helmut Lang 与 Maison Margiela 的公开挂牌，标明收录日期。库存和价格可能已变。授权后，接口报价和参考记录分开展示。
 - **选品** 可按品牌、品类、季节和购买建议筛选。首批 27 件附实拍笔记。更新时只要挂牌 ID 或主图发生变化就不再套用原笔记。「24h 新发现」按系统首次观察时间计算，无法代表真实上架时间。「48h 降价」仅比较同一挂牌。
 - **留意和跳过** 影响当前浏览器内同品牌、同品类的排序。可为留意款设美元目标价。再次打开或页面更新时，关注动态显示达到目标、降价、已售或暂未搜到。记录保存在浏览器本地，无跨设备同步。没有后台推送、自动议价或交易。
 - **名人上身** 整理了媒体明确描述的人物、衣服和场景，包括 MV、红毯和品牌广告。阅读原文，或直接筛出相应品牌和品类。关联结果只供比较，不能证明与照片是同一件。
@@ -35,7 +36,7 @@
 
 ## 扩展接口和采集配置
 
-- eBay 与日本乐天的在售比价按需查询。分别在 Streamlit Secrets 顶层配置 `EBAY_CLIENT_ID`、`EBAY_CLIENT_SECRET` 和 `RAKUTEN_APP_ID`、`RAKUTEN_ACCESS_KEY`，还需对应平台授予生产访问权限。未配置的平台保留手动比价外链。密钥只从服务端环境变量读取。报价缓存 15 分钟，区分 USD 和 JPY，未含运费，均不进入成交预测。
+- eBay 与日本乐天的在售比价按需查询。按[账号申请与接入指南](docs/marketplace-setup.md)在 Streamlit Secrets 顶层配置 `EBAY_CLIENT_ID`、`EBAY_CLIENT_SECRET` 和 `RAKUTEN_APP_ID`、`RAKUTEN_ACCESS_KEY`，还需对应平台授予生产访问权限。两站可独立启用。未配置的平台保留参考记录和手动比价外链。密钥只从服务端环境变量读取。报价缓存 15 分钟，区分 USD 和 JPY，未含运费，均不进入成交预测。
 - GitHub Actions 可用仓库变量 `RSSHUB_BASE_URL` 指定自建 HTTPS 服务，默认使用公开实例。请勿将凭据放入网址。源码和数据范围见 [接入说明](docs/trend-sources.md)。
 - 每轮行情采集只为缺失或更换主图的挂牌计算特征，图像处理失败时保留仍匹配的旧索引。看板显示可搜索数量。仅运行 Streamlit 不需要安装 Python 推理环境。手动建索引可在取得公开快照后执行下方命令。
 
@@ -46,7 +47,7 @@ python -m studio.vision board.json .vision-model
 
 ## 运行与验证
 
-建议使用 Python 3.12。启动看板无需先跑采集任务。
+建议使用 Python 3.12。启动看板无需先跑采集任务。直接打开 `studio/live_web/index.html` 可以预览跨站参考记录。完整选品和授权查询请使用 Streamlit。
 
 ```sh
 python -m pip install -r requirements.txt
