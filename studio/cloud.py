@@ -21,7 +21,7 @@ def revision():
     files = ('public_feed.py', 'market.py', 'pricing.py', 'editorial.json',
              'style_sources.json', 'market_reports.json', 'live_web/app.js',
              'attributes.py', 'vision.py', 'initial/vision.json', 'live_web/visual.js',
-             'shops.py', 'live_web/shops.js')
+             'shops.py', 'live_web/shops.js', 'fx.py', 'live_web/fx.js')
     return tuple((HERE/name).stat().st_mtime_ns for name in files)
 
 
@@ -119,4 +119,4 @@ def render():
         st.session_state['shop_nonce'] = nonce
         st.session_state['shop_quotes'] = query_shops(providers,brand,category,nonce)
         st.rerun()
-    st.caption('行情计划每 30 分钟采集，调度可能延迟。页面每 5 分钟检查更新。Grailed 以美元计，外站按所示币种，运费和税费另计。')
+    st.caption('行情计划每 30 分钟采集，调度可能延迟。页面每 5 分钟检查更新。人民币金额按参考汇率估算，实际结算以支付机构为准，运费和税费另计。')

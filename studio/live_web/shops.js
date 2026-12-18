@@ -28,7 +28,7 @@ const Shops=(()=>{
   };
   let shopBrand='',shopType='',platform='',pending=0,timeout=0,failed=false;
   function price(item){
-    return (item.currency==='JPY'?'JP¥':'US$')+Number(item.price).toLocaleString('en-US',{maximumFractionDigits:2});
+    return Fx.price(item.price,item.currency);
   }
   function image(item){
     return `<span class="shop-photo"><span>${esc(item.brand||names[item.provider])}</span>${item.image?`<img src="${esc(item.image)}" alt="${esc(item.title)}" referrerpolicy="no-referrer">`:''}</span>`;
@@ -86,9 +86,10 @@ const Shops=(()=>{
       ${connected?`<button id="fetchShop" ${pending||!shopBrand?'disabled':''}>${pending?'正在查询…':!shopBrand?'选品牌后查价':'查询在售'}</button>`:''}
     </div>`;
     return `<header>${masthead('跨站选品')}${standalone?`<a class="go-online" href="${appURL}">打开完整看板 ↗</a>`:nav()}</header>
-      <div class="shop-heading"><div><span class="eyebrow">MARKET EDIT &nbsp; / &nbsp; USD + JPY</span>
+      <div class="shop-heading"><div><span class="eyebrow">MARKET EDIT &nbsp; / &nbsp; USD + JPY → CNY</span>
       <h2>跨站选品</h2></div>${controls}</div>
-      <p class="shop-note">参考记录按收录时的公开页面整理，价格和库存可能已变。点击单品查看原站。各站独立计价，运费和税费另计，挂价不参与成交预测。</p>
+      <p class="shop-note">参考记录按收录时的公开页面整理，价格和库存可能已变。点击单品查看原站。人民币折算不含运费、税费和换汇成本，挂价不参与成交预测。</p>
+      ${Fx.note(true)}
       <div class="shop-board ${platform?'one':''}">${Object.keys(names).filter(p=>!platform||platform===p).map(p=>results(p,standalone)).join('')}</div>
       ${standalone?`<p class="shop-note">本地文件仅展示参考记录。实时选品、个人推荐和接口报价请使用 <a href="${appURL}">Streamlit 看板 ↗</a></p>`:''}`;
   }

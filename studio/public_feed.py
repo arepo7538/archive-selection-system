@@ -8,7 +8,7 @@ import sys
 
 from personal_agent import raf
 from personal_agent.designers import ROUTES
-from studio import attributes, market, pricing, press, vision
+from studio import attributes, fx, market, pricing, press, vision
 
 HERE = Path(__file__).resolve().parent
 SOURCES = {
@@ -104,6 +104,7 @@ def refresh(previous, fetch=market.fetch):
                 print('Kept previous feed:', key, type(exc).__name__, flush=True)
     now = datetime.now(timezone.utc)
     current = dict(version=1, feeds=feeds, failed=failed,
+                   fx=fx.update(previous.get('fx'), now),
                    press=press.update(previous.get('press', {}), now))
     current['vision'] = previous.get('vision') or vision.seed()
     current['history'] = track(previous, current, now)
@@ -143,6 +144,7 @@ def board(snapshot):
         item['vector'] = features.get(vision.key(item['image']))
         item['attrs'] = attributes.match(item['title'])
     return dict(cards=cards, sales=sales, sources=sources, failed=snapshot['failed'],
+                fx=fx.checked(snapshot.get('fx'), datetime.now(timezone.utc).date()),
                 attrs=attributes.NAMES, model=dict(url=vision.MODEL, sha=vision.SHA),
                 press=snapshot.get('press', {}), looks=json.loads((HERE/'style_sources.json').read_text()),
                 marketReports=json.loads((HERE/'market_reports.json').read_text()), terms=market.TERMS,

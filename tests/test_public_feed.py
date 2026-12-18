@@ -27,7 +27,12 @@ class DeploymentTests(TestCase):
         result = feed.board(feed.decode(json.dumps(seed)))
         self.assertEqual(len(result['brands']), 6)
         self.assertEqual(sum(bool(r['note']) for r in result['cards']), 27)
-        self.assertEqual(len(result['looks']), 6)
+        self.assertGreaterEqual(len(result['looks']), 8)
+        self.assertEqual(len({r['image'] for r in result['looks']}),len(result['looks']))
+        for look in result['looks']:
+            self.assertTrue(look['image'].startswith('https://'))
+            self.assertTrue(look.get('imageSource',look['url']).startswith('https://'))
+            self.assertTrue(look['credit'] and look['alt'])
         self.assertFalse(any(r['first'] or r['drop'] for r in result['cards']))
         self.assertTrue(all(not r['sold'] for r in result['cards']))
         self.assertTrue(all(r['url'].startswith('https://') for r in result['looks']+result['press']['news']+result['marketReports']))
@@ -50,7 +55,8 @@ class DeploymentTests(TestCase):
         later=snapshot(record(1,450),stamp='2026-12-17T13:00:00+00:00')
         self.assertNotIn('drop',feed.track(new,later,NOW)['1'])
 
-    def test_failed_source_retains_its_own_timestamp_and_no_private_fields(self):
+    @patch('studio.fx.daily', return_value=None)
+    def test_failed_source_retains_its_own_timestamp_and_no_private_fields(self, _daily):
         def fetch(brand, category, folder):
             if brand!='Vetements' or category!='Bomber':
                 raise OSError('source unavailable')
@@ -63,6 +69,22 @@ class DeploymentTests(TestCase):
         self.assertEqual(len(fresh['failed']),7)
         self.assertEqual(fresh['feeds']['raf-early'],previous['feeds']['raf-early'])
         self.assertNotIn('seller',fresh['feeds']['Vetements bomber']['results'][0])
+
+    def test_ecb_daily_xml_and_stale_fallback(self):
+        from io import BytesIO
+        from studio import fx
+        raw = b"""<Envelope xmlns="urn:ecb"><Cube><Cube time="2026-12-16">
+            <Cube currency="JPY" rate="172.65"/><Cube currency="CNY" rate="7.1818"/>
+            <Cube currency="USD" rate="1.0711"/><Cube currency="XXX" rate="1.2"/>
+            </Cube></Cube></Envelope>"""
+        with patch.object(fx,'urlopen',return_value=BytesIO(raw)):
+            last=fx.update(None,NOW)
+        self.assertEqual(last,dict(date='2026-12-16',JPY=172.65,CNY=7.1818,USD=1.0711))
+        with patch.object(fx,'daily',side_effect=TimeoutError),patch('builtins.print'):
+            self.assertEqual(fx.update(last,NOW), last)
+            self.assertIsNone(fx.update(dict(last,date='2026-12-09'),NOW))
+        for bad in [dict(last,USD=0),dict(last,JPY='nan'),dict(last,CNY=True),dict(last,date='2026-12-18'),{}]:
+            self.assertIsNone(fx.checked(bad,NOW.date()))
 
     def test_headlines_are_not_evidence_of_a_matching_garment(self):
         self.assertEqual(press.label('An undercover police officer wore black')[0],[])

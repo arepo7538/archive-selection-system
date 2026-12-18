@@ -15,6 +15,7 @@ on:
       - "personal_agent/designers.py"
       - "tests/test_public_feed.py"
       - "tests/visual.test.mjs"
+      - "tests/fx.test.mjs"
 permissions:
   contents: write
 concurrency:
@@ -45,7 +46,7 @@ jobs:
           python3 -m unittest discover -s tests -p test_public_feed.py
           node --check studio/live_web/app.js
           node --check studio/live_web/shops.js
-          node --test tests/visual.test.mjs
+          node --test tests/visual.test.mjs tests/fx.test.mjs
       - name: Refresh public prices and preserve the last successful feeds
         shell: bash
         env:
