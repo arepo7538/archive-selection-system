@@ -96,10 +96,10 @@ def backtest(sample, *, today=None):
                 mdape=round(100 * median(errors), 1) if len(errors) >= 10 else None)
 
 
-def evaluate(item, sample, *, today=None):
+def evaluate(item, sample, *, today=None, prediction=None):
     """The observed asking price affects advice, never the forecast."""
     today = today or date.today()
-    f = forecast(sample, item, today=today)
+    f = dict(prediction) if prediction is not None else forecast(sample, item, today=today)
 
     def advice(label, reason, tone='neutral'):
         return dict(**f, advice=label, reason=reason, tone=tone)

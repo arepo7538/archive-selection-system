@@ -1,5 +1,5 @@
 """The public dashboard and scheduled job use only marketplace data, never the personal library."""
-from datetime import datetime, timezone, timedelta
+from datetime import date, datetime, timezone, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import json
@@ -8,7 +8,7 @@ import sys
 
 from personal_agent import raf
 from personal_agent.designers import ROUTES
-from studio import attributes, fx, market, outfits, pricing, press, vision
+from studio import attributes, fx, lab, market, outfits, pricing, press, vision
 
 HERE = Path(__file__).resolve().parent
 SOURCES = {
@@ -94,6 +94,9 @@ def refresh(previous, fetch=market.fetch):
                 raw = json.loads((Path(tmp)/(key+'.json')).read_text())
                 clean = [{k: r[k] for k in FIELDS if k in r and r[k] is not None} for r in raw['results']]
                 data = dict(query=raw['query'], observed_at=raw['observed_at'], results=clean)
+                captured = datetime.fromisoformat(data['observed_at'])
+                if not captured.tzinfo or captured > datetime.now(timezone.utc) + timedelta(minutes=5):
+                    raise ValueError('Invalid observation time')
                 rows = [r for s in reports(key, data).values() for r in s['rows']]
                 if not any(r['sold'] for r in rows) or not any(not r['sold'] for r in rows):
                     raise ValueError('Incomplete market response')
@@ -109,43 +112,68 @@ def refresh(previous, fetch=market.fetch):
                    press=press.update(previous.get('press', {}), now))
     current['vision'] = previous.get('vision') or vision.seed()
     current['history'] = track(previous, current, now)
+    prior = lab.ledger(previous['feeds'], records(previous), previous.get('ledger', []))
+    current['ledger'] = lab.ledger(feeds, records(current), prior)
+    cards = compile_market(current)['cards']
+    current['forecasts'] = lab.freeze(previous.get('forecasts', {}), cards, datetime.now(timezone.utc))
     if failed:
         print('::warning::Retained older marketplace feeds: ' + ', '.join(failed))
     return current
 
 
-def board(snapshot):
+def compile_market(snapshot):
     sources = {key: raw['observed_at'] for key, raw in snapshot['feeds'].items()}
-    sales, samples = {}, {}
+    rows = records(snapshot)
+    closed = lab.ledger(snapshot['feeds'], rows, snapshot.get('ledger', []))
+    end = date.fromisoformat(max(sources.values())[:10])
+    sales, samples, inputs = {}, {}, {}
     for key, raw in snapshot['feeds'].items():
-        for group, sample in reports(key, raw).items():
-            samples[group] = sample
-            sample['validation'] = pricing.backtest(sample)
-            for r in sample['rows']:
-                if r['sold']:
-                    sales[r['id']] = [r['title'], r['amount'], r['date'], r['size']]
+        split = reports(key, raw)
+        inputs[key] = dict(raw=len(raw['results']), kept=sum(len(s['rows']) for s in split.values()))
+        for group, sample in split.items():
+            samples[group] = dict(sample, rows=[])
+    for r in closed:
+        group = market.query_for(r['brand'], r['category'])
+        sample = samples.setdefault(group, dict(brand=r['brand'], category=r['category'],
+                                                observed=end.isoformat(), rows=[]))
+        sample['rows'].append(r)
+        sales[r['id']] = [r[k] for k in ('title','amount','date','size','brand','category')]
+    benchmark, validation = lab.replay({s['brand']+'|'+s['category']:s for s in samples.values()}, end)
     cards = []
-    for key, (stamp, group, row) in records(snapshot).items():
+    for key, (stamp, group, row) in rows.items():
         if row['sold'] or EXCLUDE.search(row['title']):
             continue
         note = NOTES.get(key)
         if note and not row['image'].endswith('/' + note['cover']):
             note = None
         sample = samples[group]
-        f = pricing.evaluate(dict(row, note=note), sample)
+        forecast = lab.predict(row, sample, end, benchmark['chosen'])
+        f = pricing.evaluate(dict(row, note=note), sample, prediction=forecast)
+        error = validation.get(sample['brand']+'|'+sample['category'], {}).get('mdape')
         event = snapshot['history'].get(key, {})
         cards.append(dict(**row, brand=sample['brand'], category=sample['category'],
-                          pricing=f, error=sample['validation']['mdape'], observed=stamp,
+                          pricing=f, error=error, observed=stamp,
                           name=note['name'] if note else row['title'], note=note['text'] if note else '',
                           first=event.get('first'), drop=event.get('drop'), was=event.get('was')))
     order = {key: index for index, key in enumerate(NOTES)}
     cards.sort(key=lambda item: order.get(item['id'],len(order)))
+    quality = dict(raw=sum(i['raw'] for i in inputs.values()), normalized=len(rows),
+                   sold=len(closed), active=len(cards), priced=sum(c['pricing']['price'] is not None for c in cards),
+                   retained=sum(r['id'] not in rows for r in closed), inputs=inputs)
+    benchmark['forward'] = lab.prospective(snapshot.get('forecasts',{}),sales)
+    return dict(benchmark=benchmark, quality=quality, cards=cards, sales=sales,
+                validation=validation, sources=sources, failed=snapshot['failed'])
+
+
+def board(snapshot):
+    result = compile_market(snapshot)
+    cards = result['cards']
     features = vision.indexed(cards, snapshot.get('vision') or vision.seed())
     for item in cards:
         item['vector'] = features.get(vision.key(item['image']))
         item['attrs'] = attributes.match(item['title'])
     looks,look_status=outfits.assemble(snapshot,datetime.now(timezone.utc))
-    return dict(cards=cards, sales=sales, sources=sources, failed=snapshot['failed'],
+    return dict(**result,
                 fx=fx.checked(snapshot.get('fx'), datetime.now(timezone.utc).date()),
                 attrs=attributes.NAMES, model=dict(url=vision.MODEL, sha=vision.SHA),
                 press=snapshot.get('press', {}), looks=looks,lookStatus=look_status,

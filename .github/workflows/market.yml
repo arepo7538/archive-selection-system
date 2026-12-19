@@ -14,6 +14,7 @@ on:
       - "personal_agent/raf.py"
       - "personal_agent/designers.py"
       - "tests/test_public_feed.py"
+      - "tests/test_lab.py"
       - "tests/visual.test.mjs"
       - "tests/fx.test.mjs"
       - "tests/xianyu.test.mjs"
@@ -45,6 +46,8 @@ jobs:
       - name: Check public feed invariants
         run: |
           python3 -m unittest discover -s tests -p test_public_feed.py
+          python3 -m unittest discover -s tests -p test_lab.py
+          node --check studio/live_web/research.js
           node --check studio/live_web/app.js
           node --check studio/live_web/shops.js
           node --check studio/live_web/looks.js

@@ -8,7 +8,7 @@ import os
 import streamlit as st
 import streamlit.components.v1 as components
 
-from studio import public_feed, shops
+from studio import analysis, public_feed, shops
 
 URL = 'https://raw.githubusercontent.com/arepo7538/archive-selection-system/market-data/board.json'
 HERE = Path(__file__).resolve().parent
@@ -23,6 +23,7 @@ def revision():
              'attributes.py', 'vision.py', 'initial/vision.json', 'live_web/visual.js',
              'shops.py', 'live_web/shops.js', 'fx.py', 'live_web/fx.js',
              'outfits.py','look_market.py','look_edits.json','initial/outfits.json','live_web/looks.js')
+    files += ('lab.py','analysis.py','live_web/index.html','live_web/research.js','live_web/style.css','live_web/archive.css')
     return tuple((HERE/name).stat().st_mtime_ns for name in files)
 
 
@@ -111,9 +112,25 @@ def render():
                  set(last['groups']) != set(providers) or
                  datetime.now(timezone.utc)-datetime.fromisoformat(last['checked']) >= timedelta(minutes=15)):
         last = None
-    payload = dict(shown,providers=providers,quotes=last)
+    enabled = bool(os.environ.get('DEEPSEEK_API_KEY'))
+    payload = dict(shown,providers=providers,quotes=last,aiEnabled=enabled,
+                   aiReport=st.session_state.get('public_report') if enabled else None)
     request = component(payload=json.dumps(payload, ensure_ascii=False, separators=(',', ':')), status=status,
-                        view=st.query_params.get('view','market'), key='public_market_v1', default=None)
+                        view=st.query_params.get('view','market'), item=st.query_params.get('item',''),
+                        key='public_market_v1', default=None)
+    if enabled:
+        report = analysis.requested(request, st.session_state.get('analysis_nonce',0), shown['cards'])
+        if report:
+            nonce, card, question = report
+            st.session_state['analysis_nonce'] = nonce
+            reply = dict(nonce=nonce,listing=card['id'],question=question,observed=card['observed'])
+            try:
+                reply['text'] = analysis.explain(card,question)
+            except Exception:
+                # Never propagate provider payloads or keys into the browser.
+                reply['error'] = True
+            st.session_state['public_report'] = reply
+            st.rerun()
     query = requested(request,st.session_state.get('shop_nonce',0))
     if providers and query:
         nonce, brand, category = query

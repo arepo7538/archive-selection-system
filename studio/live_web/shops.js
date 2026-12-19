@@ -127,7 +127,7 @@ const Shops=(()=>{
       ${items.length?`<div class="snapshot-label">${anchor?'首件为当前选品 · ':''}展示 ${Math.min(4,items.length)} 件 · 采集时挂价</div>`:'<p class="no-shop">当前筛选下无挂牌。</p>'}
       ${items.slice(0,4).map(i=>listing({brand:i.brand,title:i.name,query:i.title,image:i.image,url:link(i.id),provider:'Grailed',price:i.amount,currency:'USD',
         detail:[i.size,date(i.observed)].filter(Boolean).join(' · ')},
-        `${esc(i.pricing.advice)} · ${i.pricing.price==null?'暂无预测':'同类预测 '+usd(i.pricing.price)}`)).join('')}
+        `${esc(i.pricing.advice)} · ${i.pricing.price==null?'暂无预测':'同类预测 '+usd(i.pricing.price)}`)+`<button class="shop-detail" data-price="${i.id}">查看估价依据 ↗</button>`).join('')}
       ${items.length?more:''}</div>`;
   }
   function results(provider,standalone){
@@ -164,7 +164,7 @@ const Shops=(()=>{
     </div>`;
     return `<header>${masthead('跨站选品')}${standalone?`<a class="go-online" href="${appURL}">打开完整看板 ↗</a>`:nav()}</header>
       <div class="shop-heading"><div><span class="eyebrow">MARKET EDIT &nbsp; / &nbsp; USD + JPY → CNY</span>
-      <h2>跨站选品</h2></div>${controls}</div>
+      <h2>跨站比价</h2></div>${controls}</div>
       <p class="shop-note">按品牌和品类对照，需核对款号、尺码和成色。参考记录的价格和库存可能已变。差额不含运费、税费和换汇成本。</p>
       ${Fx.note(true)}
       <div class="shop-compare">

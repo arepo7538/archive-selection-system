@@ -28,8 +28,8 @@ function evidence(i){
     return r?`<a href="${link(id)}" target="_blank" rel="noopener noreferrer"><span>${esc(r[2])} · ${esc(r[3]||'尺码未知')}<br>${esc(r[0])} ↗</span><b>${usd(r[1])}</b></a>`:'';
   }).join('');
   return `<details><summary>${esc(f.scope)} · ${f.count} 条已售${f.quality==='仅供参考'?' · 仅供参考':''}</summary>
-    <p>按采集日往前看三年，同品牌同品类优先匹配款式、季节和成色。最近至多 30 笔的中位数用于预测下一笔同类成交。常见区间取中间 50%，不保证同款。</p>
-    <p>${i.error==null?'近一年可回测成交不足 10 条。':`该品类近一年回测绝对百分比误差中位数为 ${i.error}%。`}</p><div class="sales">${history}</div></details>`;
+    <p>${Research.method(f)}常见区间取中间 50%，不保证同款。</p>
+    <p>${i.error==null?'近 180 天可回测成交不足 10 条。':`该品类近 180 天回测绝对百分比误差中位数为 ${i.error}%。`}</p><div class="sales">${history}</div></details>`;
 }
 const jpTerms={'牛仔夹克':'デニムジャケット','牛仔裤':'デニムパンツ','裤装':'パンツ',Bomber:'ボンバー',
   '针织':'ニット','卫衣':'パーカー','大衣':'コート','短袖':'Tシャツ','西装':'テーラードジャケット','夹克':'ジャケット'};
@@ -104,11 +104,16 @@ function card(i){
   const subtitle=[i.brand,i.season,seasonName].filter(Boolean).join(' · ');
   const status=({is_used:'使用过',is_gently_used:'轻微使用',is_new:'全新',is_worn:'明显使用',is_very_worn:'明显使用'})[i.condition]||'成色待核实';
   return `<article data-id="${i.id}">
-    <a class="photo" target="_blank" rel="noopener noreferrer" href="${link(i.id)}"><span>查看原图 ↗</span>${i.image?`<img loading="lazy" src="${esc(i.image)}" alt="${esc(i.title)}" referrerpolicy="no-referrer">`:''}${badge(i)}</a>
-    <div class="brand">${esc(subtitle)}</div>
-    <div class="row asking"><strong>${usd(i.amount)}</strong><small>${esc(i.size||'尺码未知')} · ${status} · ${date(i.observed)}</small></div>
+    <button class="photo" data-price="${i.id}" aria-label="查看估价 · ${esc(i.name)}"><span>查看估价 ↗</span>${i.image?`<img loading="lazy" src="${esc(i.image)}" alt="${esc(i.title)}" referrerpolicy="no-referrer">`:''}${badge(i)}<span class="card-label">${esc([i.season,i.size].filter(Boolean).join(" / ")||i.category)}</span></button>
+    <div class="row card-head"><b title="${esc(subtitle)}">${esc(i.brand)}</b><span class="tag ${f.tone}">${esc(f.advice)}</span></div>
     <h2><a title="${esc(i.title)}" href="${link(i.id)}" target="_blank" rel="noopener noreferrer">${esc(i.name)} ↗</a></h2>
-    <div class="features">${i.similarity!=null?`<b title="余弦相似度，与同款概率无关">视觉相似度 ${i.similarity.toFixed(2)}</b>`:''}
+    <div class="row asking"><strong>${usd(i.amount)}</strong><small>${status}</small></div>
+    <div class="estimate">同类预测 <b>${usd(f.price)}</b>${f.gap!=null?`<span>挂价 ${f.gap>0?'+':''}${f.gap}%</span>`:''}</div>
+    <div class="quick"><button data-price="${i.id}">估价依据 →</button><button data-ai="${i.id}">AI 研判</button><button data-shop="${i.id}">跨站比价</button></div>
+    ${i.similarity!=null?`<small>视觉相似度 ${i.similarity.toFixed(2)}</small>`:''}
+    <details class="extra" ${comparing===i.id?'open':''}><summary>款式笔记与成交明细</summary>
+    <small>${esc(subtitle)} · ${esc(i.size||'尺码未知')} · ${date(i.observed)}</small>
+    <div class="features">
     ${(i.attrs||[]).slice(0,4).map(id=>`<span title="卖家标题匹配 · Fashionpedia #${id}">${esc(feed.attrs[id])}</span>`).join('')}</div>
     <section><div class="row"><span>同类成交预测 <b>${usd(f.price)}</b></span><span class="tag ${f.tone}">${esc(f.advice)}</span></div>
       ${f.price==null?'':`<p>常见成交 ${Fx.price(f.low,'USD',f.high)}${f.gap!=null?' · 挂价'+(f.gap===0?'持平':(f.gap>0?'高 ':'低 ')+Math.abs(f.gap)+'%'):''}${f.trend!=null?' · 半年环比 '+(f.trend>0?'+':'')+f.trend+'%':''}</p>`}
@@ -122,16 +127,17 @@ function card(i){
     ${matches.length?`<button data-looks="${esc(i.brand)}" data-type="${esc(i.category)}">同类造型 · ${matches.length} →</button>`:''}
     ${hasCoverage?`<button data-coverage="${esc(i.brand)}">品牌资讯 →</button>`:''}
     </div>
+    </details>
     ${skip?'':Shops.automatic(Shops.phraseFor(i),Fx.toYuan(i.amount,'USD'))}
     <div class="buttons"><button data-vote="${kept?'new':'keep'}">${kept?'取消留意':'♡ 留意'}</button><button data-vote="${skip?'new':'skip'}">${skip?'放回待看':'跳过'}</button></div>
     ${kept?`<label class="target">目标价 USD <input type="number" min="1" step="1" placeholder="未设定" value="${esc(c.target||'')}"><output>${Fx.approx(c.target)}</output></label>`:''}</article>`;
 }
-let mode='',newsType='',keyword='',lookCategory='';
+let mode='',newsType='',keyword='',lookCategory='',piece='';
 function masthead(title){
-  return `<h1 class="wordmark">ARCHIVE<span class="dot">.</span><span>${esc(title)}</span></h1>`;
+  return `<h1 class="wordmark"><button data-home aria-label="ARCHIVE · 返回选品台">ARCHIVE<span class="dot">.</span></button></h1>`;
 }
 function nav(){
-  return `<div class="modes">${[['market','选品'],['shops','跨站选品'],['visual','以图找款'],['looks','名人上身'],['press','潮流资讯']].map(([v,t])=>`<button class="${mode===v?'selected':''}" data-mode="${v}">${t}</button>`).join('')}</div>`;
+  return Research.navigation();
 }
 function lookImage(r,index){
   if(mode!=='looks'||!r.image)return '';
@@ -216,11 +222,18 @@ function stories(){
 }
 app.addEventListener('submit',e=>{
   e.preventDefault();
+  if(Research.submit(e.target))return;
+  if(e.target.id==='piece-search'){
+    piece=e.target.elements.piece.value.trim();
+    if(piece)tab='all';
+    limit=12;render();return;
+  }
   keyword=e.target.querySelector('input').value.trim();
   limit=12;render();
 });
 
 function render(){
+  if(Research.active(mode))return Research.page();
   if(mode==='looks')return Looks.page();
   if(mode==='shops'){
     app.innerHTML=Shops.page();
@@ -250,7 +263,8 @@ function render(){
   for(const c of Object.values(choices))scores[c.group]=(scores[c.group]||0)+(c.vote==='keep'?1:-1);
   const labels=[...new Set(selected.flatMap(i=>i.attrs||[]))];
   if(!labels.includes(Number(attribute)))attribute='';
-  const filtered=selected.filter(i=>(!attribute||i.attrs.includes(Number(attribute)))&&(!category||category===i.category)&&(!season||season===i.season)&&(!advice||advice===i.pricing.tone));
+  const words=visual?[]:piece.toLowerCase().split(/\s+/).filter(Boolean);
+  const filtered=selected.filter(i=>words.every(w=>[i.name,i.brand,i.category,i.season,i.title,i.id].join(' ').toLowerCase().includes(w))&&(!attribute||i.attrs.includes(Number(attribute)))&&(!category||category===i.category)&&(!season||season===i.season)&&(!advice||advice===i.pricing.tone));
   const live=filtered.filter(i=>choices[i.id]?.vote!=='skip');
   const taste=Vision.preference(feed.cards,choices);
   const seenCovers=new Set(feed.cards.filter(i=>choices[i.id]?.vote).map(i=>i.vector));
@@ -281,34 +295,32 @@ function render(){
   }
   else if(!visual&&(tab==='recent'||tab==='drops'))group.sort((a,b)=>Date.parse(b[tab==='recent'?'first':'drop'])-Date.parse(a[tab==='recent'?'first':'drop']));
   else if(!visual)group.sort((a,b)=>score(b)-score(a));
-  const stamps=Object.values(feed.sources).sort();
-  const stale=statusText||Date.now()-Date.parse(stamps.at(-1))>95*60000;
-  app.innerHTML=`<header>${masthead(visual?'以图找款':'选品台')}${nav()}
-    <details class="status ${stale?'old':''}"><summary>${esc(statusText|| (stale?'历史快照':'最近采集'))} · ${date(stamps.at(-1))} 北京时间</summary>
-    ${Object.entries(feed.sources).map(([k,t])=>`<p>${esc(k)} · ${date(t)} ${feed.failed.includes(k)?'更新失败':''}</p>`).join('')}
-    <p>每 30 分钟计划采集一次，平台可能延迟。新发现按首次观察时间计算，挂价以采集时为准。</p></details></header>
+  app.innerHTML=`<header>${masthead()}${nav()}</header>
     ${alerts.length?`<details class="alerts" open><summary>关注动态 · ${alerts.length}</summary>${alerts.join('')}</details>`:''}
-    ${visual?searchPanel():!brand&&tab==='picks'&&!category&&!advice&&!attribute&&!season?Shops.teaser():''}
+    ${visual?searchPanel():!brand&&tab==='picks'&&!category&&!advice&&!attribute&&!season&&!piece?Research.cover(live):''}
     <nav>${['',...feed.brands].map(v=>`<button data-brand="${esc(v)}" class="${brand===v?'selected':''}">${esc(v||'全部品牌')} <small>${feed.cards.filter(i=>!v||i.brand===v).length}</small></button>`).join('')}</nav>
     <div class="toolbar"><div class="tabs">${visual?`<strong>${group.length} 件${reference?'按相似度检索':'可作参考'}</strong>`:Object.entries(tabs).map(([v,[t,items]])=>`<button data-tab="${v}" class="${tab===v?'selected':''}">${t} <small>${items.length}</small></button>`).join('')}</div>
-    <div class="selectors">
+    ${visual?'':`<form id="piece-search"><input type="search" name="piece" aria-label="选品搜索" placeholder="找款式、品牌、编号" value="${esc(piece)}"><button>搜索</button></form>`}
+    <details class="refine" ${category||attribute||season||advice||sort?'open':''}><summary>筛选与排序 ＋</summary><div class="selectors">
     <select aria-label="品类" id="category">${option('',category,'全部品类')}${categories.map(v=>option(v,category)).join('')}</select>
     <select aria-label="服装细节" id="attr">${option('',attribute,'全部细节')}${labels.map(k=>option(String(k),attribute,feed.attrs[k])).join('')}</select>
     <select aria-label="季节" id="season">${option('',season,'全部季节')}${seasons.map(v=>option(v,season)).join('')}</select>
     <select aria-label="建议" id="advice">${[['','全部建议'],['buy','可考虑购买'],['wait','议价或等降价'],['neutral','需要再看']].map(([v,t])=>option(v,advice,t)).join('')}</select>
     <select aria-label="排序" id="sort">${[['',visual&&reference?'相似度优先':'推荐顺序'],['asc','挂价从低到高'],['desc','挂价从高到低']].map(([v,t])=>option(v,sort,t)).join('')}</select>
-    </div></div>
-    <div class="context">${visual?'相似度仅供对比，无法鉴定同款。':tab==='taste'?'视觉偏好优先，购买建议和近 7 天品牌报道略微影响排序。':''}Grailed · 美元挂价 · 细节标签按 Fashionpedia 匹配卖家标题，真伪未核实<span>${persistent?'留意与跳过仅保存在当前浏览器，影响同类排序。':'浏览器限制存储，偏好仅限本次访问。'}</span></div>
+    </div></details></div>
+    ${!visual&&piece?`<div class="row found"><span>“${esc(piece)}” · 当前列表 ${group.length} 件</span><button data-clear-piece>清空搜索 ×</button></div>`:''}
+    ${!visual&&tab==='keep'&&group.length?`<div class="xy-batch">
+      ${Shops.install()}<button data-xy-batch>批量查闲鱼 · 最多 5 件</button><small aria-live="polite"></small></div>`:''}
+    <div class="grid inventory">${group.slice(0,limit).map(card).join('')}</div>
+    ${group.length>limit?`<button id="more">再看 ${Math.min(12,group.length-limit)} 件</button>`:''}
+    ${group.length?'':'<div class="empty">暂时没有符合条件的记录。<button id="clear">查看全部挂牌</button></div>'}
+    <div class="context fineprint">${visual?'相似度仅供对比，无法鉴定同款。':tab==='taste'?'视觉偏好优先，购买建议和近 7 天品牌报道略微影响排序。':''}Grailed · 美元挂价 · 细节标签按 Fashionpedia 匹配卖家标题，真伪未核实<span>${persistent?'留意与跳过仅保存在当前浏览器，影响同类排序。':'浏览器限制存储，偏好仅限本次访问。'}</span></div>
     <details class="choice-help sources"><summary>留意和跳过怎么用？</summary>
       <p>留意后在「已留意」查看，可设美元目标价。看板更新时，降价、到价、已售或暂未搜到会出现在「关注动态」。</p>
       <p>跳过后从常规选品隐藏，在「已跳过」点「放回待看」可恢复。操作会调整同品牌同品类的排序。有图片特征的留意和跳过也会影响「猜你喜欢」。</p>
       <p>偏好保存在当前浏览器，不跨设备同步。看板内提示，不会代你下单。</p></details>
     ${Fx.note(true)}
-    ${!visual&&tab==='keep'&&group.length?`<div class="xy-batch">
-      ${Shops.install()}<button data-xy-batch>批量查闲鱼 · 最多 5 件</button><small aria-live="polite"></small></div>`:''}
-    <div class="grid">${group.slice(0,limit).map(card).join('')}</div>
-    ${group.length>limit?`<button id="more">再看 ${Math.min(12,group.length-limit)} 件</button>`:''}
-    ${group.length?'':'<div class="empty">暂时没有符合条件的记录。<button id="clear">查看全部挂牌</button></div>'}`;
+`;
 }
 app.addEventListener('click',e=>{
   if(e.target.closest('.xy-auto,.xy-batch'))return;
@@ -320,6 +332,8 @@ app.addEventListener('click',e=>{
   }
   const d=btn.dataset;
   if(btn.closest('form'))return;
+  if(Research.click(btn))return;
+  if('clearPiece' in d||d.mode||d.match||'all' in d||btn.id==='clear')piece='';
   if(btn.matches('.look-photo,[data-deal]'))return toggleLook(btn);
   if(d.period){Looks.setPeriod(d.period);limit=12;return render();}
   if(d.offers){
@@ -368,7 +382,7 @@ app.addEventListener('click',e=>{
     return save();
   }
   if(d.forget){delete choices[d.forget];return save();}
-  if('brand' in d){brand=d.brand;category=season=advice=attribute='';tab='picks';}
+  if('brand' in d){brand=d.brand;category=season=advice=attribute='';tab=piece?'all':'picks';}
   if(d.tab){tab=d.tab;advice='';if(tab==='taste')sort='';}
   if(btn.id==='clear'){brand=category=season=advice=attribute='';tab='all';}
   limit=btn.id==='more'?limit+12:12;
@@ -377,6 +391,7 @@ app.addEventListener('click',e=>{
 });
 app.addEventListener('input',e=>{
   const el=e.target;
+  if(Research.input(el))return;
   if(el.matches('[data-xy]'))return Shops.adjust(el);
   if(el.matches('.target input')){
     el.nextElementSibling.innerHTML=el.validity.valid?Fx.approx(el.valueAsNumber):'';
@@ -384,6 +399,7 @@ app.addEventListener('input',e=>{
 });
 app.addEventListener('change',e=>{
   const el=e.target;
+  if(Research.change(el))return;
   if(el.matches('[data-compare]'))return Shops.choose(el);
   if(el.matches('[data-xy]')||Shops.change(el,standalone))return;
   if(el.id==='photoFile')return findPhoto(el.files[0]);
@@ -426,9 +442,10 @@ window.addEventListener('message',e=>{
   if(e.source!==window.parent||e.data?.type!=='streamlit:render')return;
   const {payload,status}=e.data.args;
   const initial=!mode;
-  if(initial)mode=['shops','visual','looks','press'].includes(e.data.args.view)?e.data.args.view:'market';
+  if(initial)mode=Research.route(e.data.args.view,e.data.args.item);
   if(lastPayload===payload&&status===statusText&&!comparing)return;
   feed=JSON.parse(payload);lastPayload=payload;statusText=status;Vision.refresh(feed.cards);
+  Research.receive(feed.aiReport);
   Fx.select(feed.fx);
   if(initial&&!feed.fx)Fx.fallback().then(updated=>{if(updated)render();});
   Shops.receive(feed.quotes);
