@@ -123,6 +123,7 @@ function card(i){
     </section>
     ${i.note?`<p class="note">${esc(i.note)}</p>`:''}
     <div class="related">
+    <button class="watch-add" data-track-title="${esc(i.title)}">＋ 监控此款</button>
     ${i.vector?`<button class="similar" data-similar="${i.id}">找相似款 ↗</button>`:''}
     ${matches.length?`<button data-looks="${esc(i.brand)}" data-type="${esc(i.category)}">同类造型 · ${matches.length} →</button>`:''}
     ${hasCoverage?`<button data-coverage="${esc(i.brand)}">品牌资讯 →</button>`:''}

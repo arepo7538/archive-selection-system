@@ -1,6 +1,6 @@
 # ARCHIVE · 二手设计师服饰选品与估价
 
-[行情排行](https://archive-selection-system-2qhfvjhxgpcsauqfsqkzbm.streamlit.app/?view=rank) · [单品估价](https://archive-selection-system-2qhfvjhxgpcsauqfsqkzbm.streamlit.app/?view=price) · [AI 研判](https://archive-selection-system-2qhfvjhxgpcsauqfsqkzbm.streamlit.app/?view=ai) · [数据实验室](https://archive-selection-system-2qhfvjhxgpcsauqfsqkzbm.streamlit.app/?view=lab) · [项目实证与复现](docs/case-study.md)
+[闲鱼监控](https://archive-selection-system-2qhfvjhxgpcsauqfsqkzbm.streamlit.app/?view=watch) · [行情排行](https://archive-selection-system-2qhfvjhxgpcsauqfsqkzbm.streamlit.app/?view=rank) · [单品估价](https://archive-selection-system-2qhfvjhxgpcsauqfsqkzbm.streamlit.app/?view=price) · [AI 研判](https://archive-selection-system-2qhfvjhxgpcsauqfsqkzbm.streamlit.app/?view=ai) · [数据实验室](https://archive-selection-system-2qhfvjhxgpcsauqfsqkzbm.streamlit.app/?view=lab) · [项目实证与复现](docs/case-study.md)
 
 [跨站比价](https://archive-selection-system-2qhfvjhxgpcsauqfsqkzbm.streamlit.app/?view=shops) · [以图找款](https://archive-selection-system-2qhfvjhxgpcsauqfsqkzbm.streamlit.app/?view=visual) · [打开选品台](https://archive-selection-system-2qhfvjhxgpcsauqfsqkzbm.streamlit.app/) · [查看名人上身](https://archive-selection-system-2qhfvjhxgpcsauqfsqkzbm.streamlit.app/?view=looks) · [浏览潮流资讯](https://archive-selection-system-2qhfvjhxgpcsauqfsqkzbm.streamlit.app/?view=press) · [查看采集运行记录](https://github.com/arepo7538/archive-selection-system/actions/workflows/market.yml)
 
@@ -44,9 +44,10 @@ flowchart LR
 
 - **人民币换算** 原币挂价后显示约合人民币，覆盖 Grailed、eBay 和日本乐天。成交区间、已售样本、建议出价、降价和目标价也显示折算值。输入和触发目标价仍用美元。
 - **跨站比价** 并排查看 Grailed、eBay 美国站和日本乐天，点图卡直达原商品。Grailed 预览至多四件，保留预测、建议及查看全部入口。从选品卡进入时优先展示当前单品。可筛平台、品牌和品类。eBay 和日本乐天首期收录 7 件 Raf Simons、Helmut Lang 与 Maison Margiela 的公开挂牌，标明收录日期。库存和价格可能已变。授权后，接口报价和参考记录分开展示。
+- **闲鱼监控** 在本机 Chrome 启用[扩展 2.0](docs/xianyu.md)，自动轮询上新及降价，按版本与细节匹配 Grailed。低于海外挂价和成交估价较低者至少 20% 且证据充分时提交桌面通知，门槛和预算可调。支持一次性导入 [AI Goofish Monitor](https://github.com/Usagi-org/ai-goofish-monitor) 的 SQLite 价格历史。电脑休眠或 Chrome 退出时不采集。
 - **闲鱼比价** 在电脑 Chrome 中[启用本地扩展](docs/xianyu.md)，使用自己的闲鱼网页登录。选品卡、跨站比价及造型详情都能点击「闲鱼找同款」读取可见挂价、候选链接、匹配依据和人民币差额，「已留意」可一次查最多 5 件。登录验证或访问受限时暂停。结果仅在当前浏览器中使用。未加载扩展时可手动填价。
 - **选品** 可按品牌、品类、季节和购买建议筛选。首批 27 件附实拍笔记。更新时只要挂牌 ID 或主图发生变化就不再套用原笔记。「24h 新发现」按系统首次观察时间计算，无法代表真实上架时间。「48h 降价」仅比较同一挂牌。
-- **留意和跳过** 影响当前浏览器内同品牌、同品类的排序。在「已留意」中可设美元目标价或取消留意。跳过会隐藏挂牌，可在「已跳过」中放回待看。再次打开或页面更新时，关注动态显示达到目标、降价、已售或暂未搜到。记录保存在浏览器本地，无跨设备同步。没有后台推送、自动议价或交易。
+- **留意和跳过** 影响当前浏览器内同品牌、同品类的排序。在「已留意」中可设美元目标价或取消留意。跳过会隐藏挂牌，可在「已跳过」中放回待看。再次打开或页面更新时，关注动态显示达到目标、降价、已售或暂未搜到。记录保存在浏览器本地，无跨设备同步。留意本身仅在看板提示。闲鱼监控需另行开启，系统不自动议价或交易。
 - **名人上身** 默认看近 90 天，可筛近 30 天或仅看有来源标注同款的造型。另保留 8 组经典档案。按来源日期排序，拍摄时间可能更早。点照片查看完整构图、商品链接、原价、人民币估算和购买建议。媒体标注、版本待核和编辑推荐分别展示。
 - **跨平台查同类** 在商品卡内按品牌和品类打开 eBay 在售、已售筛选或日本乐天中古搜索。点击「同类造型」「品牌资讯」可回查相关报道。潮流资讯页还附有人工整理的 [eBay 秋冬报告](https://pages.ebay.com/ebay-watchlist-trend-report/) 摘记。外站搜索结果和报告中的个例均不进入估价。
 - **潮流资讯** 聚合近 30 天的文章标题、日期、来源和原文链接，可搜索人物和服装。近 7 天的数字仅统计订阅样本中的标题提及次数。标题自动分类可能有误，未用来加价或认证名人同款。
@@ -55,7 +56,7 @@ flowchart LR
 
 行情任务读取[欧洲央行每日参考汇率](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html)，用同一日每欧元对应的人民币除以美元或日元数，再乘原币金额。按元四舍五入，保留汇率日期。历史成交也按页面所示汇率折算，方便横向对照。获取失败时最多沿用七天内的有效汇率，超过七天就只显示原币。直接打开本地 HTML 或首次加载的快照缺少汇率时，浏览器会尝试通过 [Frankfurter](https://frankfurter.dev/) 获取同一来源的公开数据。请求不含商品信息、图片或个人偏好。
 
-[GitHub Actions 工作流](.github/workflows/market.yml) 每小时第 13、43 分钟计划采集 8 组 Grailed 公开挂牌与已售数据，约每小时轮询新闻及造型关联的 Grailed 款式，每 6 小时检查 [WHAT’S ON THE STAR](https://whatsonthestar.com/) 和 [Vogue 造型专栏](https://www.vogue.com/article/best-celebrity-outfits)。每次检查不保证有新内容。失败的订阅会在下一轮单独重试。GitHub 的调度可能延迟。[数据分支](https://github.com/arepo7538/archive-selection-system/tree/market-data) 只保存公开快照 `board.json`，其中包含公开商品主图的数字特征。Streamlit 会话开启时每 5 分钟检查一次更新。休眠时采集由 Actions 独立执行。某一路请求失败会保留该路上次结果，无法读取数据分支时会回退到会话缓存或随版本附带的有日期快照。点击采集时间可核对各查询的采集状态。
+[GitHub Actions 工作流](.github/workflows/market.yml) 每小时第 13、43 分钟计划采集 8 组 Grailed 公开挂牌与已售数据，约每小时轮询新闻及造型关联的 Grailed 款式，每 6 小时检查 [WHAT’S ON THE STAR](https://whatsonthestar.com/) 和 [Vogue 造型专栏](https://www.vogue.com/article/best-celebrity-outfits)。每次检查不保证有新内容。失败的订阅会在下一轮单独重试。GitHub 的调度可能延迟。[数据分支](https://github.com/arepo7538/archive-selection-system/tree/market-data) 保存公开快照 `board.json` 及用于本地比价的精简公开索引 `watch.json`。看板快照含公开商品主图的数字特征。Streamlit 会话开启时每 5 分钟检查一次更新。休眠时采集由 Actions 独立执行。某一路请求失败会保留该路上次结果，无法读取数据分支时会回退到会话缓存或随版本附带的有日期快照。点击采集时间可核对各查询的采集状态。
 
 估价只用 Grailed 同品牌同品类的公开已售金额。候选方案包括最近 30 笔中位数、款式分层匹配和标题 TF-IDF 近邻检索。优先考虑同系列、季节与成色，有效样本少于 5 条或最近一年没有成交时暂不报价。中间 50% 的区间描述成交分布，不能当成单件成交的置信区间。价格偏差、样本质量、成色与数据时效共同影响购买建议。具体筛选及验证口径见[方法与结果](docs/case-study.md)。
 

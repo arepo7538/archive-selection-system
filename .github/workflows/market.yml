@@ -15,6 +15,8 @@ on:
       - "personal_agent/designers.py"
       - "tests/test_public_feed.py"
       - "tests/test_lab.py"
+      - "tests/test_watch.py"
+      - "tests/watch.test.mjs"
       - "tests/visual.test.mjs"
       - "tests/fx.test.mjs"
       - "tests/xianyu.test.mjs"
@@ -47,12 +49,13 @@ jobs:
         run: |
           python3 -m unittest discover -s tests -p test_public_feed.py
           python3 -m unittest discover -s tests -p test_lab.py
+          python3 -m unittest discover -s tests -p test_watch.py
           node --check studio/live_web/research.js
           node --check studio/live_web/app.js
           node --check studio/live_web/shops.js
           node --check studio/live_web/looks.js
           for file in studio/xianyu_extension/*.js; do node --check "$file"; done
-          node --test tests/visual.test.mjs tests/fx.test.mjs tests/xianyu.test.mjs
+          node --test tests/watch.test.mjs tests/visual.test.mjs tests/fx.test.mjs tests/xianyu.test.mjs
       - name: Refresh public prices and preserve the last successful feeds
         shell: bash
         env:
@@ -73,10 +76,12 @@ jobs:
           if [[ "$HAS_VISION" == success ]]; then
             timeout 300s python3 -m studio.vision board.json .vision-model || echo "::warning::Retaining last verified image features"
           fi
-          # Only the single allowlisted file enters the independent data branch.
+          # Both files are public. Local Xianyu observations never enter this job.
+          python3 -m studio.watch_feed board.json watch.json
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           blob=$(git hash-object -w board.json)
-          tree=$(printf '100644 blob %s\tboard.json\n' "$blob" | git mktree)
+          watch=$(git hash-object -w watch.json)
+          tree=$(printf '100644 blob %s\tboard.json\n100644 blob %s\twatch.json\n' "$blob" "$watch" | git mktree)
           revision=$(git commit-tree "$tree" "${parents[@]}" -m "Refresh public market $(date -u +%FT%TZ)")
           git push origin "$revision:refs/heads/market-data"

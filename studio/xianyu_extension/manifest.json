@@ -1,20 +1,42 @@
 {
   "manifest_version": 3,
   "name": "Archive · 闲鱼比价",
-  "description": "在 Archive 选品页点选商品，通过本机闲鱼网页比较候选挂价。",
-  "version": "1.0.0",
-  "background": {"service_worker": "worker.js"},
+  "description": "本地监控闲鱼上新和降价，对比 Grailed 同款挂价及成交估价，达到条件时提醒。",
+  "version": "2.0.0",
+  "background": {
+    "service_worker": "worker.js"
+  },
   "content_scripts": [
     {
-      "matches": ["https://archive-selection-system-2qhfvjhxgpcsauqfsqkzbm.streamlit.app/*"],
+      "matches": [
+        "https://archive-selection-system-2qhfvjhxgpcsauqfsqkzbm.streamlit.app/*"
+      ],
       "all_frames": true,
-      "js": ["match.js", "board.js"],
-      "css": ["board.css"]
+      "js": [
+        "match.js",
+        "board.js",
+        "panel.js"
+      ],
+      "css": [
+        "board.css"
+      ]
     },
     {
-      "matches": ["https://www.goofish.com/search*"],
-      "js": ["search.js"]
+      "matches": [
+        "https://www.goofish.com/search*"
+      ],
+      "js": [
+        "search.js"
+      ]
     }
   ],
-  "action": {"default_title": "打开 Archive 跨站选品"}
+  "action": {
+    "default_title": "打开 Archive 闲鱼监控"
+  },
+  "permissions": [
+    "storage",
+    "alarms",
+    "notifications"
+  ],
+  "options_page": "monitor.html"
 }

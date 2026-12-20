@@ -1,11 +1,11 @@
 'use strict';
 // One selected listing across discovery, pricing and the optional model report.
 const Research=(()=>{
-  const labels={market:'选品台',rank:'行情排行',price:'单品估价',ai:'AI 研判',shops:'跨站比价',visual:'以图找款',looks:'名人上身',press:'潮流资讯',lab:'数据实验室'};
+  const labels={market:'选品台',rank:'行情排行',price:'单品估价',ai:'AI 研判',shops:'跨站比价',watch:'闲鱼监控',visual:'以图找款',looks:'名人上身',press:'潮流资讯',lab:'数据实验室'};
   const names={baseline:'同类中位数',rules:'款式分层匹配',neighbors:'文本近邻检索'};
   const questions={value:'现在值得买吗？',verify:'要核对哪些细节？',message:'怎么和卖家谈价？'};
   const out='target="_blank" rel="noopener noreferrer"';
-  const active=m=>['rank','price','ai','lab'].includes(m);
+  const active=m=>['rank','price','ai','lab','watch'].includes(m);
   function route(v,id){
     if(typeof id==='string' && /^\d+$/.test(id))selected=id;
     const aliases={selection:'rank',prediction:'price',analysis:'ai'};
@@ -128,7 +128,8 @@ const Research=(()=>{
     return `<article class="specimen" data-id="${i.id}"><a class="big-image" href="${link(i.id)}" ${out}>${picture(i)}<span>Grailed 原图 ↗</span></a>
       <div class="item-actions"><button data-vote="${kept?'new':'keep'}">${kept?'取消留意':'♡ 留意'}</button>
       ${i.vector?`<button data-similar="${i.id}">找相似款</button>`:''}
-      <button data-shop="${i.id}">跨站比价 ↗</button></div>
+      <button data-shop="${i.id}">跨站比价 ↗</button>
+      <button class="watch-add" data-track-title="${esc(i.title)}">＋ 监控此款</button></div>
       <small>Grailed #${i.id}　·　${date(i.observed)} 北京时间</small></article>`;
   }
   function calculate(i){
@@ -230,8 +231,32 @@ const Research=(()=>{
           <circle cx="${x}" cy="${y(a)}" r="3" fill="#164436"/><circle cx="${x}" cy="${y(p)}" r="3.4" stroke="#194d38" fill="white"/></g>`;
       }).join('')}</svg>`;
   }
+  function watch(){
+    const searches=[['Helmut Lang Astro',/helmut lang.*astro/i],['Raf Simons AW03',/raf simons.*(?:aw|fw)\s*(?:20)?03/i],
+      ['Margiela 5 Zip',/margiela.*5[ -]?zip/i],['Vetements Bomber',/vetements.*bomber/i],
+      ['Balenciaga 牛仔夹克',/balenciaga.*denim.*jacket/i],['Undercover Paper Doll',/undercover.*paper ?doll/i]];
+    const picks=searches.map(([q,test])=>[q,feed.cards.find(i=>i.image&&test.test(i.title))]).filter(([,i])=>i);
+    return `<div id="archive-watch">
+      <div class="page-title"><div><div class="kicker">LOCAL WATCH　 /　 XIANYU</div><h2>闲鱼监控</h2></div>
+      <small>仅在你的 Chrome 中显示</small></div>
+      <div class="flow watch-intro">
+      <div><span class="kicker">01　发现</span><h2>轮流检查上新</h2><small>按品牌和款式追踪可见挂牌</small></div>
+      <div><span class="kicker">02　跟踪</span><h2>记录同件降价</h2><small>首次记录作为基准，区分改价与转挂</small></div>
+      <div><span class="kicker">03　对照</span><h2>匹配 Grailed</h2><small>对比原币挂价及同类成交估价</small></div>
+      <div><span class="kicker">04　提醒</span><h2>只推值得核实的</h2><small>按价差、匹配证据和预算筛选</small></div>
+      </div>
+      <div class="brief"><b>当前浏览器没有连接本地监控</b>
+      <p>用安装了「Archive · 闲鱼比价」2.0 的桌面 Chrome 打开此页。已加载旧版时，请到 Chrome 扩展程序页重新加载，再刷新看板。</p>
+      <p>启动后可以关闭看板，请保持电脑唤醒、Chrome 运行和闲鱼登录。登录过期或出现访问限制时会暂停。本地记录不会公开。</p>
+      <a class="go-online" href="https://github.com/arepo7538/archive-selection-system/blob/main/docs/xianyu.md" ${out}>查看接入说明 ↗</a>
+      </div>
+      <div class="section-head"><b>监控词参考</b><small>以下仅展示 Grailed 挂价，点击可在闲鱼核对</small></div>
+      <div class="watch-references">${picks.map(([q,i])=>`<div><button data-price="${i.id}" aria-label="查看 ${esc(q)} 估价">${picture(i)}</button>
+      <h3>${esc(q)}</h3><b>${usd(i.amount)}</b>
+      <a href="https://www.goofish.com/search?q=${encodeURIComponent(q)}" ${out}>闲鱼找同款 ↗</a></div>`).join('')}</div></div>`;
+  }
   function page(){
-    app.innerHTML=header()+(mode==='rank'?rankings():mode==='lab'?lab():desk());
+    app.innerHTML=header()+(mode==='watch'?watch():mode==='rank'?rankings():mode==='lab'?lab():desk());
   }
   function move(to){
     mode=to;render();app.scrollIntoView({block:'start'});
