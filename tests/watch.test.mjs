@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
 import radar from '../studio/xianyu_extension/radar.js';
 
 const start=Date.parse('2026-12-19T08:00:00Z'),hour=3600000;
@@ -60,6 +62,28 @@ test('collection names alone do not establish a model match',()=>{
   assert.equal(judge(item,{cards:[wrong,correct]}).ref.id,correct.id);
   assert.equal(judge(item,{cards:[{...g,title:'Raf Simons AW03 Closer Jacket'}]}).worthy,false);
 });
+test('motif match beats generic print, even when the generic listing is cheaper',()=>{
+  const item=xi(3300,'2547011','巴黎世家 涂鸦印花牛仔夹克');
+  const logo={...g,title:'Balenciaga Logo Print Denim Jacket',amount:520};
+  const exact={...g,id:'55337722',title:'Balenciaga Graffiti Print Denim Jacket'};
+  const result=judge(item,{cards:[logo,exact]});
+  assert.equal(result.ref.id,exact.id);
+  assert.ok(result.ref.reasons.includes('Graffiti'));
+  assert.equal(result.worthy,true);
+  assert.equal(judge(item,{cards:[logo]}).worthy,false);
+  assert.equal(radar.relevant('Balenciaga Graffiti',xi(3200,'5123344',logo.title)),false);
+});
+test('different Closer graphics, different fabrics and Raf reissues do not trigger deals',()=>{
+  const item=xi(3000,'34541234','Raf Simons AW03 Closer 蓝色星期一 白色印花卫衣');
+  const ref=title=>({cards:[{...g,title}]});
+  const exact=judge(item,ref('AW03 Raf Simons Closer Blue Monday White Print Hoodie'));
+  assert.equal(exact.worthy,true);
+  assert.ok(!exact.ref.reasons.includes('蓝'));
+  assert.ok(!judge(item,ref('AW03 Raf Simons Closer Dazzle Ships White Print Hoodie')).ref);
+  assert.ok(!judge(item,ref('AW03 Raf Simons Redux Closer Blue Monday White Print Hoodie')).ref);
+  assert.equal(judge(item,ref('AW03 Raf Simons Closer White Print Hoodie')).worthy,false);
+  assert.ok(!judge(xi(),ref('Margiela Black Cotton 5 Zip Jacket')).ref);
+});
 test('monitor rotates tasks and validates filters',()=>{
   const s=radar.initial();
   assert.equal(radar.next(s).q,'Helmut Lang Astro');
@@ -88,4 +112,38 @@ test('a missing comparison is retried on a later live observation, once',()=>{
   assert.equal(radar.update(s,t,[xi()],feed,start+2*hour).length,1);
   assert.equal(radar.update(s,t,[xi()],feed,start+3*hour).length,0);
   assert.equal(s.events.length,1);
+});
+test('worker switches to the backup index, then a bounded cache during outages',async()=>{
+  let now=start,online=true,store={},calls=0;
+  const listener={addListener(){}};
+  const session={async get(){return store;},async set(o){store=o;}};
+  const context={
+    importScripts(){},AbortSignal,Date:{now:()=>now},
+    chrome:{storage:{session},action:{onClicked:listener},alarms:{onAlarm:listener},
+      notifications:{onClicked:listener},runtime:{onMessage:listener,onInstalled:listener,onStartup:listener}},
+    async fetch(url,opts){
+      calls++;
+      assert.equal(opts.credentials,'omit');
+      if(!online||!url.startsWith('https://api.github.com/'))throw Error('offline');
+      return {ok:true,json:async()=>feed};
+    }
+  };
+  runInNewContext(readFileSync(new URL('../studio/xianyu_extension/worker.js',import.meta.url),'utf8'),context);
+  assert.equal(await context.publicIndex(),feed);
+  assert.equal(calls,2);
+  online=false;
+  now+=10*60000;
+  const cached=await context.publicIndex();
+  const s=radar.initial(),t=s.tasks[2];
+  radar.update(s,t,[xi(3400)],feed,start);
+  assert.equal(radar.update(s,t,[xi(3200)],cached,now).length,1);
+  assert.equal(s.cachedAt,start);
+  assert.equal(judge(xi(),cached,start+hour*7).worthy,false);
+  now+=20*60000;
+  assert.equal(await context.publicIndex(),null);
+  radar.update(s,t,[xi(2700)],null,now);
+  assert.equal(s.items[xi().id].pending,true);
+  assert.equal(s.cachedAt,0);
+  online=true;
+  assert.equal(radar.update(s,t,[xi(2700)],await context.publicIndex(),now+1).length,1);
 });

@@ -89,6 +89,7 @@
     const groups={all:['全部',items],new:['24h 新发现',fresh],drop:['24h 降价',down],good:['值得核实',good],sent:['已推送',items.filter(i=>i.notified)]};
     const list=groups[filter][1];
     const state=s.enabled?'监控中':s.blocked?'需要处理':'已暂停';
+    const status=s.cachedAt&&s.status==='ok'?'行情连接暂时中断，使用 '+time(s.cachedAt)+' 缓存的 Grailed 报价':tips[s.status];
     const task=s.tasks.slice().sort((a,b)=>a.last-b.last)[0];
     const counts=`<div class="banner"><div><small>本机 Chrome　/　${s.tasks.length} 组</small><b>${state}</b><small>${s.checked?'最近成功 '+time(s.checked):'尚未建立基准'}</small></div>
       <div><small>24h 新发现</small><b>${fresh.length}</b></div><div><small>24h 降价</small><b>${down.length}</b></div><div><small>值得核实</small><b>${good.length}</b></div></div>`;
@@ -97,7 +98,7 @@
       <div class="buttons"><button data-op="test">测试通知</button>
       <button data-op="manual" ${s.blocked||!task?'disabled':''}>检查下一组</button>
       <button class="primary" data-op="${s.enabled?'pause':'start'}">${s.enabled?'暂停监控':s.blocked?'恢复监控':'开启监控'}</button></div></div>
-      ${counts}<div class="clock row ${s.blocked||['offline','stale'].includes(s.status)?'warning':''}"><span>${s.lastQuery?esc(s.lastQuery)+'　·　':''}${tips[s.status]||'等待检查'}${s.blocked?'　<a href="https://www.goofish.com/" target="_blank" rel="noopener noreferrer">打开闲鱼 ↗</a>':''}</span>
+      ${counts}<div class="clock row ${s.blocked||s.cachedAt||['offline','stale'].includes(s.status)?'warning':''}"><span>${s.lastQuery?esc(s.lastQuery)+'　·　':''}${status||'等待检查'}${s.blocked?'　<a href="https://www.goofish.com/" target="_blank" rel="noopener noreferrer">打开闲鱼 ↗</a>':''}</span>
       <span>${s.enabled&&response.next?'下次 '+time(response.next)+'　'+esc(task?.q):'每 '+s.minutes+' 分钟检查一组'}　·　${s.notify?'通知开启':'通知关闭'}</span></div>
       <div class="toast" role="status">${esc(note|| (response.busy?'正在读取…':''))}</div>
       <details id="config" ${open?'open':''}><summary>监控词与提醒条件　·　低于两项参考价至少 ${s.discount}%　·　${s.budget?'预算 '+yuan(s.budget):'不限预算'}</summary>

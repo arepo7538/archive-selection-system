@@ -44,7 +44,23 @@ const XYMatch=(()=>{
     ['双层',/double layer|双层/i],['工装',/cargo|工装/i],['机车',/biker|moto|rider|机车|骑士/i],['双面',/reversible|双面/i],['羽绒',/puffer|羽绒/i]
   ];
   const shades=[['黑',/\bblack\b|黑色|纯黑/i],['白',/\bwhite\b|白色|纯白/i],['红',/\bred\b|红色/i],
-    ['蓝',/\bblue\b|蓝色/i],['橙',/\borange\b|橙色/i],['绿',/\bgreen\b|绿色/i],['灰',/\bgr[ae]y\b|灰色/i]];
+    ['蓝',/\bblue\b(?!\s+monday)|蓝色(?!(?:星期|周)一)/i],['橙',/\borange\b|橙色/i],['绿',/\bgreen\b|绿色/i],['灰',/\bgr[ae]y\b|灰色/i]];
+  // A collection can have many distinct prints on otherwise identical garments.
+  const motifs={
+    'Raf Simons':[
+      ['Blue Monday',/blue\s*monday|蓝色星期一|蓝色周一/i],['Dazzle Ships',/dazzle\s*ships|迷彩船/i],
+      ['Unknown Pleasures',/unknown\s*pleasures|未知的快乐/i],['Bauhaus',/bauhaus|包豪斯/i],
+      ['Technique',/\btechnique\b/i],['Nordic',/\bnordic\b|北欧雪花/i],
+      ['PCL',/\bpcl\b|power[,]?\s*corruption\s*(?:and|&)\s*lies/i]
+    ],
+    Balenciaga:[
+      ['Graffiti',/graffiti|涂鸦/i],['Tape Type',/tape\s*type|胶带字母/i],
+      ['I Heart Paris',/i\s*(?:heart|love|♥|❤)\s*paris|我爱巴黎/i],
+      ['Logo Back',/logo\s*back|back\s*logo|背后(?:大)?(?:标志|logo)|背标印花/i]
+    ]
+  };
+  const materials=[['皮革',/\bleather\b|皮衣|皮夹克|皮革|牛皮|羊皮/i],['棉布',/\bcotton\b|纯棉|棉布/i],
+    ['羊毛',/\bwool\b|羊毛/i],['尼龙',/\bnylon\b|尼龙/i]];
   const excluded=/高仿|精仿|仿品|仿款|复刻|平替|一比一|原单|纯原|盗版|同款定制|非正品|(?:^|[^\d])1\s*[:：]\s*1\b|\b(?:replica|fake|bootleg|dupe|repro|inspired|wanted|wtb|sold)\b|求购|诚收|高价收|回收|收购|求一件|求一条|求一双|求[这此]款|鉴定费|专业鉴定|鉴定服务|服饰鉴定|有偿鉴定|真假鉴别|只售吊牌|空盒|仅展示|已出(?:售|掉|完|$)|已售|不出[售卖]|不卖|标价为定金|定金链接|订金|补差价|引流|标价勿拍|价格勿拍|非实价|拍下不发/i;
   const offshoot=/by\s+raf|raf\s+x\s+raf|redux|re[- ]?(?:issue|edition)|calvin klein|adidas|eastpak|fred perry|jil sander|prada|dior|再版|副线|支线|联名|普拉达|迪奥|阿迪达斯/i;
   const hit=(options,t)=>options.filter(([,re])=>re.test(t)).map(([k])=>k);
@@ -60,15 +76,16 @@ const XYMatch=(()=>{
   }
   function describe(t){
     t=t.normalize('NFKC');
-    return {brand:hit(brands,t)[0],type:hit(types,t)[0],models:hit(concepts,t),
-      parts:hit(details,t),colors:hit(shades,t),season:season(t),codes:tokens(t)};
+    const brand=hit(brands,t)[0];
+    return {brand,type:hit(types,t)[0],models:hit(concepts,t),motifs:hit(motifs[brand]||[],t),
+      materials:hit(materials,t),parts:hit(details,t),colors:hit(shades,t),season:season(t),codes:tokens(t)};
   }
   const same=(a,b)=>a.filter(x=>b.includes(x));
   const differs=(a,b)=>a.length&&b.length&&!same(a,b).length;
   function query(t){
     const a=describe(t);
     if(!a.brand)return t.trim().slice(0,65);
-    const key=a.codes[0]||a.models[0];
+    const key=a.codes[0]||a.motifs[0]||a.models[0];
     if(key)return [a.brand,key].join(' ');
     return [a.brand,a.season||a.parts[0],a.type||(!a.parts.length?t.replace(brands.find(([b])=>b===a.brand)[1],'').trim().slice(0,32):'')].filter(Boolean).join(' ');
   }
@@ -82,24 +99,28 @@ const XYMatch=(()=>{
   }
   function rank(t,items){
     const a=describe(t),found=[],seen=new Set();
-    if(!a.brand)return found;
+    if(!a.brand||(a.brand==='Raf Simons'&&offshoot.test(t)))return found;
     for(const i of items){
       const subject=eligible(i);
       if(!subject||seen.has(i.id))continue;
       const b=describe(subject);
       if(a.brand!==b.brand||differs(a.codes,b.codes)||differs(a.models,b.models)||
+         differs(a.materials,b.materials)||differs(a.motifs,b.motifs)||
          (a.season&&b.season&&a.season!==b.season)||differs(a.colors,b.colors))continue;
       if(a.type&&b.type&&a.type!==b.type&&!( [a.type,b.type].includes('夹克')&&[a.type,b.type].every(v=>['牛仔夹克','夹克','飞行夹克','派克'].includes(v))))continue;
       const sku=same(a.codes,b.codes),model=same(a.models,b.models),part=same(a.parts,b.parts);
       const kind=a.type&&a.type===b.type,year=a.season&&a.season===b.season;
-      if(!sku.length&&!model.length&&(!kind||a.models.length||(!year&&!part.length)))continue;
+      const motif=same(a.motifs,b.motifs);
+      if(!sku.length&&!model.length&&(!kind||(!motif.length&&(a.models.length||(!year&&!part.length)))))continue;
       const colors=same(a.colors,b.colors);
-      const score=10*sku.length+5*model.length+2*Number(!!kind)+2*Number(!!year)+part.length+colors.length;
-      const reasons=[...sku,...model,year&&a.season,kind&&a.type,...part,...colors].filter(Boolean);
+      const score=10*sku.length+6*motif.length+5*model.length+2*Number(!!kind)+2*Number(!!year)+part.length+colors.length;
+      const reasons=[...new Set([...sku,...model,...motif,year&&a.season,kind&&a.type,...part,...same(a.materials,b.materials),...colors].filter(Boolean))];
+      const family=kind&&!!(model.length||motif.length);
+      const missingMotif=!motif.length&&!!(a.motifs.length||b.motifs.length);
       seen.add(i.id);
-      found.push({...i,score,reasons,sku:!!sku.length,family:!!model.length&&kind,year,parts:part.length,level:sku.length?'货号匹配 · 待核验':model.length&&kind?'同款候选 · 待核版':'相似候选 · 仅供参考'});
+      found.push({...i,score,reasons,sku:!!sku.length,family,motif:!!motif.length,missingMotif,year,parts:part.length,level:sku.length?'货号匹配 · 待核验':family&&!missingMotif?'同款候选 · 待核版':'相似候选 · 仅供参考'});
     }
-    return found.sort((x,y)=>y.score-x.score).slice(0,5);
+    return found.sort((x,y)=>Number(y.sku)-Number(x.sku)||y.score-x.score).slice(0,5);
   }
   return {rank,query,describe,eligible};
 })();

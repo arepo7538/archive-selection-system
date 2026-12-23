@@ -38,7 +38,7 @@ const alarm='archive-scan',key='archiveRadarV1';
 const feedURL='https://raw.githubusercontent.com/arepo7538/archive-selection-system/market-data/watch.json';
 const load=async()=> (await chrome.storage.local.get(key))[key]||Radar.initial();
 const save=s=>chrome.storage.local.set({[key]:s});
-async function publicIndex(){
+async function downloadIndex(){
   try{
     const r=await fetch(feedURL,{credentials:'omit',referrerPolicy:'no-referrer',cache:'no-cache',
       signal:AbortSignal.timeout(8000)});
@@ -54,6 +54,22 @@ async function publicIndex(){
       const data=await response.json();
       if(data.version===1&&Array.isArray(data.cards)&&data.cards.length)return data;
     }
+  }catch{}
+  return null;
+}
+async function publicIndex(){
+  // Only the public index is cached, separately from private listing history.
+  const data=await downloadIndex();
+  if(data){
+    try{await chrome.storage.session.set({publicWatch:{at:Date.now(),data}});}catch{}
+    return data;
+  }
+  try{
+    const {publicWatch:cache}=await chrome.storage.session.get('publicWatch');
+    const age=Date.now()-cache?.at;
+    // A short interruption must not drop events. Radar still checks the original
+    // observation and FX dates on every comparison, including cached ones.
+    if(age>=0&&age<30*60000)return {...cache.data,cachedAt:cache.at};
   }catch{}
   return null;
 }

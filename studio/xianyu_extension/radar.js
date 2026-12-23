@@ -54,7 +54,8 @@ const Radar=(()=>{
         isNaN(Number(size))===isNaN(Number(ref.size))&&size!==ref.size.toUpperCase());
       const design=tag.parts.some(v=>v!=='拉链'&&m.reasons.includes(v));
       const distinct=tag.models.some(v=>['5 Zip','Astro','Paper Doll','Riot','Unskinny','Baguette','TFD','Virginia Creeper'].includes(v));
-      const strong=m.sku||(m.family&&(distinct?(m.year||design||tag.colors.some(v=>m.reasons.includes(v))):m.year&&design));
+      const corroborated=m.year||design||tag.colors.some(v=>m.reasons.includes(v));
+      const strong=m.sku||(m.family&&!m.missingMotif&&((distinct||m.motif)?corroborated:m.year&&design));
       candidates.push({m,ref,strong,conflict,fresh:age>=-minute*5&&age<=6*60*minute});
     }
     if(!candidates.length)return {incomplete:!refs.groups.size,why:refs.groups.size?'没有可靠的同款线索':'Grailed 行情暂不可用'};
@@ -71,7 +72,7 @@ const Radar=(()=>{
     let why='';
     if(!fresh)why='Grailed 挂价已超过 6 小时或时间异常';
     else if(!fx)why='缺少有效汇率';
-    else if(!strong)why='同款证据不足，先核版本';
+    else if(!strong)why=m.missingMotif?'图案信息不全，先核版本':'同款证据不足，先核版本';
     else if(conflict)why='尺码有冲突';
     else if(risk.test(item.title))why='有瑕疵或非实价线索';
     else if(!estimate||p.quality!=='可比样本'||!(p.count>=8))why='可比成交证据不足';
@@ -89,6 +90,7 @@ const Radar=(()=>{
     if(a.brand&&a.brand!==b.brand)return false;
     if(a.season&&a.season!==b.season)return false;
     if(a.models.length&&!a.models.some(name=>b.models.includes(name)))return false;
+    if(a.motifs.length&&!a.motifs.some(name=>b.motifs.includes(name)))return false;
     if(a.codes.length&&!a.codes.some(code=>b.codes.includes(code)))return false;
     if(a.type&&a.type!==b.type&&a.type!=='夹克')return false;
     return true;
@@ -120,7 +122,7 @@ const Radar=(()=>{
       if(item.check.worthy&&s.notify&&(!last||price<last.price&&(now-last.time>=day||price<=last.price*.95)))alerts.push(item);
     }
     t.last=now;t.count=seen.size;t.ready=true;
-    s.checked=now;
+    s.checked=now;s.cachedAt=feed?.cachedAt||0;
     const fresh=feed?.cards?.some(r=>now-Date.parse(r.observed)<=360*minute);
     s.status=!refs.groups.size?'offline':!fresh||!refs.fx?'stale':'ok';s.fxDay=refs.fx?refs.date:'';
     s.items=Object.fromEntries(Object.entries(s.items).filter(([,i])=>now-i.last<=90*day)
